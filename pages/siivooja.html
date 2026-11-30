@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="fi">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Siivoojan näkymä: omat vuorot, kohteiden ohjeet ja avainten kuittaus.">
+  <meta name="theme-color" content="#000c54">
+  <link rel="icon" href="../img/kotova-logo.svg" type="image/svg+xml">
+  <link rel="icon" href="../img/favicon.png" type="image/png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <meta name="robots" content="noindex">
+  <title>Omat vuorot - Siivousvuorot (demo)</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/siivooja.js"></script>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <img src="../img/kotova-logo.svg" alt="" class="logo" width="36" height="36">
+        <span>Siivousvuorot</span>
+        <span class="badge">demo</span>
+      </a>
+      <div class="topbar-user">
+        <span class="avatar" id="user-avatar" aria-hidden="true"></span>
+        <span class="user-meta">
+          <span id="user-name" class="user-name"></span>
+          <span class="user-role">Siivooja</span>
+        </span>
+        <button type="button" id="logout" class="btn btn-ghost btn-small">Kirjaudu ulos</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-top">
+      <p class="greeting" id="greeting"></p>
+      <!-- Poissaolo on harvinainen toiminto, joten lomake on napin takana -->
+      <button type="button" class="btn btn-ghost btn-small" id="absence-toggle" aria-expanded="false" aria-controls="report-form">
+        Ilmoita poissaolo
+      </button>
+    </div>
+
+    <!-- POISSAOLOILMOITUS: avautuu napista samalle sivulle -->
+    <form id="report-form" class="card form absence-panel" aria-labelledby="absence-title" novalidate hidden>
+      <div class="absence-panel-head">
+        <div>
+          <h2 id="absence-title">Ilmoita poissaolo</h2>
+          <p class="muted small">Ilmoitus menee heti esihenkilölle, joka järjestää vuoroillesi sijaisen.</p>
+        </div>
+        <button type="button" class="dialog-close" id="absence-close" aria-label="Sulje">×</button>
+      </div>
+
+      <div class="absence-columns">
+        <div>
+          <fieldset>
+            <legend>Syy</legend>
+            <div class="choice-group">
+              <label class="choice"><input type="radio" name="reason" value="sairas" checked><span>Sairastuminen</span></label>
+              <label class="choice"><input type="radio" name="reason" value="muu"><span>Muu syy</span></label>
+            </div>
+          </fieldset>
+
+          <div class="picker-help">
+            <p class="form-label">Päivät</p>
+            <p class="muted small">Klikkaa ensimmäistä ja viimeistä poissaolopäivää. Yhden päivän poissaolo: klikkaa kerran.</p>
+            <ul class="legend legend--small">
+              <li><span class="picker-dot picker-dot--legend"></span>Sinulla on vuoro</li>
+              <li><span class="dot dot--postponed"></span>Jo ilmoitettu</li>
+            </ul>
+          </div>
+
+          <p class="absence-summary" id="absence-summary" aria-live="polite">Ei päiviä valittuna.</p>
+
+          <p class="form-message" id="rf-message" role="status" hidden></p>
+
+          <div class="absence-actions">
+            <button type="submit" class="btn btn-primary" id="absence-submit" disabled>Lähetä ilmoitus</button>
+            <button type="button" class="btn btn-link" id="absence-cancel">Peruuta</button>
+          </div>
+        </div>
+
+        <div class="picker" id="absence-picker"></div>
+      </div>
+    </form>
+
+    <!-- VIESTIT: esim. avaimen luovutus. Näkyy vain, kun kuittaamattomia viestejä on -->
+    <section class="card inbox" id="inbox" aria-labelledby="inbox-title" hidden>
+      <h2 id="inbox-title">Viestit</h2>
+      <ul class="message-list" id="inbox-list"></ul>
+    </section>
+
+    <!-- SIJAISUUSPYYNNÖT: näkyy vain, kun pyyntöjä on -->
+    <section class="card requests" id="requests" aria-labelledby="requests-title" hidden>
+      <h2 id="requests-title">Sijaisuuspyynnöt</h2>
+      <p class="muted small">Esihenkilö pyytää sinua sijaiseksi. Vuoro tulee kalenteriisi vasta, kun hyväksyt sen.</p>
+      <ul class="request-list" id="request-list"></ul>
+    </section>
+
+    <!-- VIIKKOKALENTERI: sama kuin esihenkilöllä, mutta vain omat vuorot -->
+    <section aria-labelledby="viikko-otsikko">
+      <div class="view-header">
+        <div>
+          <h1 id="viikko-otsikko">Viikko <span id="week-number"></span></h1>
+          <p class="muted" id="week-range"></p>
+        </div>
+        <div class="week-nav">
+          <button type="button" class="btn btn-ghost" id="prev-week" aria-label="Edellinen viikko">‹ Edellinen</button>
+          <button type="button" class="btn btn-ghost" id="this-week">Tämä viikko</button>
+          <button type="button" class="btn btn-ghost" id="next-week" aria-label="Seuraava viikko">Seuraava ›</button>
+        </div>
+      </div>
+
+      <div class="week-summary">
+        <p id="week-stats" aria-live="polite"></p>
+        <ul class="legend" aria-label="Värien selitykset">
+          <li><span class="dot dot--ok"></span>Oma vuoro</li>
+          <li><span class="dot dot--pending"></span>Pyyntö</li>
+          <li><span class="dot dot--sub"></span>Sijaisuus</li>
+          <li><span class="dot dot--postponed"></span>Poissa</li>
+        </ul>
+      </div>
+
+      <div class="week-layout">
+        <div class="week-main">
+          <div class="week-grid" id="week-grid"></div>
+
+          <p class="muted small calendar-hint">Vinkki: klikkaa vuoroa, niin näet kommentit, tehtävät ja kulkutiedot.</p>
+
+          <!-- VALITUN VUORON TIEDOT: avautuu suoraan kalenterin alle -->
+          <section class="card shift-details" id="shift-details" aria-labelledby="details-title" tabindex="-1" hidden></section>
+        </div>
+
+        <!-- VIIKKOKOONTI: päivittyy kalenterin viikon mukana -->
+        <aside class="week-panel" aria-labelledby="panel-title">
+          <h2 id="panel-title" class="visually-hidden">Viikon koonti</h2>
+
+          <div class="panel-block panel-next" id="panel-next"></div>
+
+          <div class="panel-block">
+            <h3>Tunnit</h3>
+            <p class="panel-hours"><strong id="panel-hours"></strong> <span class="muted" id="panel-target"></span></p>
+            <div class="meter" id="panel-meter" role="meter" aria-labelledby="panel-hours-label" aria-valuemin="0">
+              <span class="meter-fill" id="panel-meter-fill"></span>
+            </div>
+            <p class="muted small" id="panel-hours-label"></p>
+          </div>
+
+          <div class="panel-block">
+            <dl class="panel-stats" id="panel-stats"></dl>
+          </div>
+
+          <div class="panel-block">
+            <h3>Kohteet</h3>
+            <ul class="panel-list" id="panel-sites"></ul>
+          </div>
+
+          <div class="panel-block">
+            <h3>Avaimet hallussasi</h3>
+            <ul class="panel-list" id="panel-keys"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

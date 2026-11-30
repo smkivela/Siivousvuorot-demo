@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="fi">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Esihenkilön näkymä: viikon vuorot, toistuvat sopimukset, poissaolot ja avaimet.">
+  <meta name="theme-color" content="#000c54">
+  <link rel="icon" href="../img/kotova-logo.svg" type="image/svg+xml">
+  <link rel="icon" href="../img/favicon.png" type="image/png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <meta name="robots" content="noindex">
+  <title>Esihenkilö - Siivousvuorot (demo)</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="module" src="../js/esihenkilo.js"></script>
+</head>
+
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <img src="../img/kotova-logo.svg" alt="" class="logo" width="36" height="36">
+        <span>Siivousvuorot</span>
+        <span class="badge">demo</span>
+      </a>
+      <div class="topbar-user">
+        <span class="avatar" id="user-avatar" aria-hidden="true"></span>
+        <span class="user-meta">
+          <span id="user-name" class="user-name"></span>
+          <span class="user-role">Esihenkilö</span>
+        </span>
+        <button type="button" id="logout" class="btn btn-ghost btn-small">Kirjaudu ulos</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs container" aria-label="Esihenkilön näkymät">
+    <a href="#viikko" class="tab">Viikkonäkymä</a>
+    <a href="#sopimukset" class="tab">Sopimukset</a>
+    <a href="#poissaolot" class="tab">Poissaolot <span class="tab-count" id="open-count" hidden></span></a>
+    <a href="#avaimet" class="tab">Avaimet <span class="tab-count tab-count--warning" id="key-count" hidden></span></a>
+  </nav>
+
+  <main class="container">
+
+    <!-- Ilmoitus avoimista vuoroista: näkyy kaikissa näkymissä -->
+    <div class="alert" id="open-alert" role="status" hidden>
+      <span class="alert-icon" aria-hidden="true">!</span>
+      <p id="open-alert-text"></p>
+      <a href="#poissaolot" class="btn btn-primary btn-small">Hoida nyt</a>
+    </div>
+
+    <!-- VIIKKONÄKYMÄ -->
+    <section id="viikko" class="view" aria-labelledby="viikko-otsikko">
+      <div class="view-header">
+        <div>
+          <h1 id="viikko-otsikko">Viikko <span id="week-number"></span></h1>
+          <p class="muted" id="week-range"></p>
+        </div>
+        <div class="week-nav">
+          <button type="button" class="btn btn-ghost" id="prev-week" aria-label="Edellinen viikko">‹ Edellinen</button>
+          <button type="button" class="btn btn-ghost" id="this-week">Tämä viikko</button>
+          <button type="button" class="btn btn-ghost" id="next-week" aria-label="Seuraava viikko">Seuraava ›</button>
+        </div>
+      </div>
+
+      <div class="week-summary">
+        <p id="week-stats" aria-live="polite"></p>
+        <ul class="legend" aria-label="Värien selitykset">
+          <li><span class="dot dot--ok"></span>Tekijä nimetty</li>
+          <li><span class="dot dot--pending"></span>Odottaa vahvistusta</li>
+          <li><span class="dot dot--sub"></span>Sijainen</li>
+          <li><span class="dot dot--danger"></span>Ilman tekijää</li>
+          <li><span class="dot dot--postponed"></span>Siirretään</li>
+        </ul>
+      </div>
+
+      <p class="muted small">Vinkki: klikkaa punaista vuoroa, niin saat sijaisehdotukset.</p>
+      <div class="week-grid" id="week-grid"></div>
+    </section>
+
+    <!-- SOPIMUKSET -->
+    <section id="sopimukset" class="view" aria-labelledby="sopimukset-otsikko" hidden>
+      <div class="view-header">
+        <div>
+          <h1 id="sopimukset-otsikko">Toistuvat sopimukset</h1>
+          <p class="muted">Sopimuksista syntyy vuorot automaattisesti joka viikolle.</p>
+        </div>
+      </div>
+
+      <div class="contracts-layout">
+        <div class="card">
+          <h2>Voimassa olevat</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Kohde</th>
+                  <th scope="col">Päivät</th>
+                  <th scope="col">Aika</th>
+                  <th scope="col">Vakiosiivooja</th>
+                  <th scope="col"><span class="visually-hidden">Toiminnot</span></th>
+                </tr>
+              </thead>
+              <tbody id="contracts-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <form id="contract-form" class="card form" novalidate>
+          <h2>Uusi sopimus</h2>
+
+          <label for="cf-site">Kohde</label>
+          <select id="cf-site" name="siteId" required></select>
+
+          <fieldset>
+            <legend>Viikonpäivät</legend>
+            <div class="weekday-picker" id="cf-weekdays"></div>
+          </fieldset>
+
+          <div class="form-row">
+            <div>
+              <label for="cf-start">Alkaa klo</label>
+              <input id="cf-start" name="start" type="time" value="17:00" step="900" required>
+            </div>
+            <div>
+              <label for="cf-duration">Kesto</label>
+              <select id="cf-duration" name="durationMin">
+                <option value="30">30 min</option>
+                <option value="60">1 h</option>
+                <option value="90">1,5 h</option>
+                <option value="120" selected>2 h</option>
+                <option value="180">3 h</option>
+                <option value="240">4 h</option>
+                <option value="360">6 h</option>
+                <option value="480">8 h</option>
+              </select>
+            </div>
+          </div>
+
+          <label for="cf-employee">Vakiosiivooja</label>
+          <select id="cf-employee" name="employeeId"></select>
+
+          <p class="form-message" id="cf-message" role="status" hidden></p>
+
+          <button type="submit" class="btn btn-primary">Lisää sopimus</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- POISSAOLOT JA AVOIMET VUOROT -->
+    <section id="poissaolot" class="view" aria-labelledby="poissaolot-otsikko" hidden>
+      <div class="view-header">
+        <div>
+          <h1 id="poissaolot-otsikko">Poissaolot ja sijaiset</h1>
+          <p class="muted">Kun joku on poissa, hänen vuoronsa näkyvät täällä. Valitse vuoro, niin saat sijaisehdotukset perusteluineen.</p>
+        </div>
+      </div>
+
+      <div class="contracts-layout">
+        <div class="stack">
+          <div class="card">
+            <h2>Hoidettavat vuorot <span class="muted small">seuraavat 14 päivää</span></h2>
+            <ul class="open-list" id="open-shifts"></ul>
+          </div>
+
+          <div class="card" id="sup-inbox-card" hidden>
+            <h2>Viestit avaimista</h2>
+            <ul class="message-list" id="sup-inbox"></ul>
+          </div>
+
+          <div class="card">
+            <h2>Voimassa olevat poissaolot</h2>
+            <ul class="absence-list" id="absence-list"></ul>
+          </div>
+        </div>
+
+        <form id="absence-form" class="card form" novalidate>
+          <h2>Merkitse poissaolo</h2>
+
+          <label for="af-employee">Työntekijä</label>
+          <select id="af-employee" name="employeeId" required></select>
+
+          <label for="af-reason">Syy</label>
+          <select id="af-reason" name="reason">
+            <option value="sairas">Sairastuminen</option>
+            <option value="loma">Loma</option>
+            <option value="muu">Muu syy</option>
+          </select>
+
+          <div class="form-row">
+            <div>
+              <label for="af-start">Alkaa</label>
+              <input id="af-start" name="startDate" type="date" required>
+            </div>
+            <div>
+              <label for="af-end">Päättyy</label>
+              <input id="af-end" name="endDate" type="date" required>
+            </div>
+          </div>
+
+          <p class="form-message" id="af-message" role="status" hidden></p>
+
+          <button type="submit" class="btn btn-primary">Merkitse poissaolevaksi</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- AVAIMET JA KULKUTIEDOT -->
+    <section id="avaimet" class="view" aria-labelledby="avaimet-otsikko" hidden>
+      <div class="view-header">
+        <div>
+          <h1 id="avaimet-otsikko">Avaimet ja kulkutiedot</h1>
+          <p class="muted">Avaimet on merkitty koodeilla. Kohteen nimi näkyy vain järjestelmässä, ei itse avaimessa.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <h2>Avaimet</h2>
+          <div class="table-wrap">
+            <table class="table keys-table">
+              <thead>
+                <tr>
+                  <th scope="col">Koodi</th>
+                  <th scope="col">Kohde</th>
+                  <th scope="col">Haltija</th>
+                  <th scope="col">Seuraava vuoro</th>
+                  <th scope="col">Tila</th>
+                  <th scope="col">Siirrä</th>
+                </tr>
+              </thead>
+              <tbody id="keys-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Kulkutietojen katseluloki</h2>
+          <p class="muted small">Siivooja näkee ovi- ja hälytyskoodin vain tunnin ennen vuoroa ja vuoron ajan. Jokainen katselu kirjataan tähän.</p>
+          <ul class="log-list" id="access-log"></ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Vuoron tiedot ja sijaisehdotukset. Sisältö rakennetaan JavaScriptillä. -->
+  <dialog id="shift-dialog" class="dialog" aria-labelledby="sd-title">
+    <div id="sd-content"></div>
+  </dialog>
+
+  <!-- Lyhyt vahvistusviesti toiminnon jälkeen -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+</body>
+</html>

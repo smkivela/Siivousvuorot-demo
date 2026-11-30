@@ -1,0 +1,10 @@
+{
+  "name": "siivousdemo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Siivousvuorojen toiminnanohjauksen demo",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
