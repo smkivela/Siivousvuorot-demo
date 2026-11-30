@@ -3,6 +3,7 @@
 // päätyy aina tekstiksi, joten siihen kirjoitettu HTML tai skripti ei voi suorittua.
 
 // el('p', { class: 'muted' }, 'teksti', toinenElementti)
+
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -22,16 +23,19 @@ export const WEEKDAY_SHORT = ['ma', 'ti', 'ke', 'to', 'pe', 'la', 'su'];
 export const WEEKDAY_LONG = ['maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai', 'sunnuntai'];
 
 // '17:00' → '17.00' (suomalainen kirjoitustapa)
+
 export function formatTime(time) {
   return time.replace(':', '.');
 }
 
 // Date → '30.11.'
+
 export function formatDayMonth(date) {
   return `${date.getDate()}.${date.getMonth() + 1}.`;
 }
 
 // [1, 3, 5] → 'ma, ke, pe'; arkipäivät → 'ma–pe'
+
 export function formatWeekdays(weekdays) {
   const sorted = [...weekdays].sort((a, b) => a - b);
   if (sorted.join() === '1,2,3,4,5') return 'ma–pe';
@@ -40,6 +44,7 @@ export function formatWeekdays(weekdays) {
 }
 
 // Täyttää yläpalkin käyttäjätiedot: nimi ja nimikirjaimet (Raimo Kettunen → RK).
+
 export function fillTopbar(user, onLogout) {
   const initials = user.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
   document.getElementById('user-name').textContent = user.name;
@@ -48,6 +53,7 @@ export function fillTopbar(user, onLogout) {
 }
 
 // '2026-12-01' → 'ti 1.12.'
+
 export function formatDateShort(dateString) {
   const [y, m, d] = dateString.split('-').map(Number);
   const date = new Date(y, m - 1, d);
@@ -56,6 +62,7 @@ export function formatDateShort(dateString) {
 }
 
 // Lyhyt vahvistusviesti näytön alareunaan.
+
 let toastTimer;
 export function showToast(text) {
   const toast = document.getElementById('toast');

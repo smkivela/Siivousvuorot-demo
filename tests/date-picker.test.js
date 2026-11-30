@@ -1,4 +1,5 @@
-// Päivävälin valinnan testit. Aja projektin juuresta: npm test
+// Päivävälin valinnan testit. Aja projektin juuresta komennolla npm test.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

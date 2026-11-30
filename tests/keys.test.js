@@ -1,16 +1,30 @@
-// Kulkutietojen ja avainten luovutuksen testit. Aja projektin juuresta: npm test
+// Kulkutietojen ja avainten luovutuksen testit. Aja projektin juuresta komennolla npm test.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { accessWindow, canSeeAccess, confirmHandover, keyHandovers, moveKey } from '../js/keys.js';
+import {
+  accessWindow,
+  canSeeAccess,
+  confirmHandover,
+  keyHandovers,
+  moveKey,
+  openThreadsFor,
+  replyTo,
+  threadOf,
+} from '../js/keys.js';
 import { generateShifts, parseDate } from '../js/schedule.js';
 import { resolveShift } from '../js/substitutes.js';
 import { sampleData } from '../js/data.js';
 
 const fresh = () => ({ ...structuredClone(sampleData), messages: [] });
-const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // joulukuu 2026
+
+// Apufunktio ajanhetkelle joulukuussa 2026: at(1, 17) on 1.12. klo 17.00.
+
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m);
 
 // Raimon (u3) vuoro Toimisto Kuusessa ti 1.12. klo 17–19. Avain A-17 on Raimolla.
+
 function officeShift(data) {
   const shift = generateShifts(data.contracts, parseDate('2026-12-01'), 1).find((s) => s.contractId === 'c1');
   return resolveShift(shift, data);
@@ -34,7 +48,7 @@ test('vain vuoron tekijä näkee kulkutiedot', () => {
 test('sairastunut menettää kulkuoikeuden, hyväksynyt sijainen saa sen', () => {
   const data = fresh();
   data.absences.push({ id: 'a1', employeeId: 'u3', startDate: '2026-12-01', endDate: '2026-12-01', reason: 'sairas' });
-  data.shiftOverrides['c1@2026-12-01'] = { type: 'substitute', employeeId: 'u4', accepted: false, declinedBy: [] };
+  data.shiftOverrides['c1@2026-12-01'] = { type: 'substitute', employeeId: 'u4', accepted: false, declines: [] };
   assert.equal(canSeeAccess(officeShift(data), 'u3', at(1, 17)), false);
   assert.equal(canSeeAccess(officeShift(data), 'u4', at(1, 17)), false, 'ei vielä ennen hyväksyntää');
 
@@ -59,7 +73,7 @@ test('sairastuneen avain pitää luovuttaa esihenkilölle, jos sijaista ei ole v
 test('hyväksytty sijainen on avaimen vastaanottaja', () => {
   const data = fresh();
   data.absences.push({ id: 'a1', employeeId: 'u3', startDate: '2026-12-01', endDate: '2026-12-04', reason: 'sairas' });
-  data.shiftOverrides['c1@2026-12-01'] = { type: 'substitute', employeeId: 'u4', accepted: true, declinedBy: [] };
+  data.shiftOverrides['c1@2026-12-01'] = { type: 'substitute', employeeId: 'u4', accepted: true, declines: [] };
   const [need] = keyHandovers(data, 'u3', new Date(2026, 10, 30, 12));
   assert.equal(need.toId, 'u4');
   assert.equal(need.toSupervisor, false);
@@ -102,11 +116,47 @@ test('kadonneeksi merkitty avain näkyy sijaisikkunan varoituksena', () => {
   const data = fresh();
   data.keys = moveKey(data.keys, 'k1', 'kadonnut', 'u1');
   assert.equal(data.keys.find((k) => k.id === 'k1').holder, 'kadonnut');
+
   // Kadonnutta avainta ei tarvitse luovuttaa kenellekään.
+
   assert.deepEqual(keyHandovers(data, 'u3', new Date(2026, 10, 30, 12)), []);
 });
 
 test('siirto samalle haltijalle ei kirjaa turhaa historiaa', () => {
   const data = fresh();
   assert.equal(moveKey(data.keys, 'k1', 'u3', 'u1'), data.keys);
+});
+
+// Raimo kysyy Hetalta, miten avain luovutetaan.
+
+const question = { id: 'm1', keyId: 'k1', shiftId: 'c1@2026-12-01', fromId: 'u3', toId: 'u4', text: 'Miten sovitaan?', sentAt: '2026-11-30T10:00:00Z' };
+
+test('vastaanottaja voi vastata, ja vastaus menee lähettäjälle samaan keskusteluun', () => {
+  const reply = replyTo([question], 'm1', 'u4', 'Haen sen huomenna klo 16.', at(1, 9));
+  assert.equal(reply.threadId, 'm1');
+  assert.equal(reply.toId, 'u3');
+  assert.equal(reply.keyId, 'k1');
+  assert.deepEqual(threadOf([reply, question], 'm1').map((m) => m.id), ['m1', reply.id]);
+});
+
+test('keskustelu näkyy molemmille, kun heille on kirjoitettu', () => {
+  const messages = [question];
+  assert.deepEqual(openThreadsFor(messages, 'u4').map((m) => m.id), ['m1']);
+  assert.deepEqual(openThreadsFor(messages, 'u3'), [], 'Raimolle ei ole vielä vastattu');
+
+  messages.push(replyTo(messages, 'm1', 'u4', 'Haen sen huomenna.', at(1, 9)));
+  assert.deepEqual(openThreadsFor(messages, 'u3').map((m) => m.id), ['m1']);
+});
+
+test('ulkopuolinen ei voi vastata, eikä kuitattuun keskusteluun voi vastata', () => {
+  assert.throws(() => replyTo([question], 'm1', 'u5', 'Hei'));
+  assert.throws(() => replyTo([{ ...question, confirmedAt: '2026-12-01T08:00:00Z' }], 'm1', 'u4', 'Hei'));
+});
+
+test('kuitattu keskustelu ei ole enää avoin', () => {
+  const data = fresh();
+  data.messages.push(question, replyTo([question], 'm1', 'u4', 'Haen sen.', at(1, 9)));
+  const done = { ...data, ...confirmHandover(data, 'm1', 'u4') };
+  assert.deepEqual(openThreadsFor(done.messages, 'u4'), []);
+  assert.deepEqual(openThreadsFor(done.messages, 'u3'), []);
 });

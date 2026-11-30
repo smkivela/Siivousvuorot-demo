@@ -12,12 +12,15 @@ const MONTHS = ['tammikuu', 'helmikuu', 'maaliskuu', 'huhtikuu', 'toukokuu', 'ke
 //  - toinen klikkaus myöhempään päivään laajentaa välin
 //  - klikkaus aiempaan päivään tai valmiin välin jälkeen aloittaa uuden valinnan
 // isBlocked(date) kertoo päivät, joita väli ei saa sisältää (esim. jo ilmoitettu poissaolo).
+
 export function nextRange(range, date, isBlocked = () => false) {
   if (isBlocked(date)) return range;
   if (!range || range.start !== range.end || date <= range.start) {
     return { start: date, end: date };
   }
+
   // Väli ei saa hypätä estetyn päivän yli.
+
   for (let d = parseDate(range.start); toDateString(d) <= date; d = addDays(d, 1)) {
     if (isBlocked(toDateString(d))) return { start: date, end: date };
   }
@@ -31,11 +34,13 @@ export function rangeLength(range) {
 
 // Näkymä alkaa aina kuluvasta viikosta ja näyttää WEEKS viikkoa eteenpäin. Kuukausinäkymä olisi
 // kuun lopussa täynnä menneitä päiviä, joten liukuva näkymä on poissaoloille käytännöllisempi.
+
 const WEEKS = 5;
 
 // minDate: aikaisin valittava päivä ('VVVV-KK-PP').
 // dayInfo(date) → { shift: boolean, blocked: boolean, blockedLabel?: string }
 // onChange(range) kutsutaan, kun valinta muuttuu.
+
 export function createRangePicker(container, { minDate, dayInfo, onChange }) {
   let range = null;
   const firstView = startOfWeek(parseDate(minDate));
@@ -44,6 +49,7 @@ export function createRangePicker(container, { minDate, dayInfo, onChange }) {
   const isBlocked = (date) => date < minDate || dayInfo(date).blocked;
 
   // Otsikko näkyvien päivien kuukausista, esim. "Marras–tammikuu 2026–27".
+
   function heading(from, to) {
     const a = MONTHS[from.getMonth()];
     const b = MONTHS[to.getMonth()];
@@ -67,7 +73,9 @@ export function createRangePicker(container, { minDate, dayInfo, onChange }) {
       const blocked = isBlocked(date);
       const selected = range && date >= range.start && date <= range.end;
       const edge = range && (date === range.start || date === range.end);
+
       // Kuukauden ensimmäinen päivä näytetään muodossa "1.12.", jotta kuukauden vaihde erottuu.
+
       const isFirstOfMonth = day.getDate() === 1;
 
       const classes = ['picker-day'];
@@ -94,7 +102,9 @@ export function createRangePicker(container, { minDate, dayInfo, onChange }) {
         },
       },
       el('span', {}, isFirstOfMonth ? `${day.getDate()}.${day.getMonth() + 1}.` : day.getDate()),
+
       // Vuoropiste vain valittavissa oleville päiville: menneet vuorot eivät ole olennaisia.
+
       info.shift && date >= minDate ? el('span', { class: 'picker-dot', 'aria-hidden': 'true' }) : null,
       ));
     }

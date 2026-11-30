@@ -12,11 +12,15 @@ import { parseDate, toDateString, toMinutes } from './schedule.js';
 import { resolvedShifts } from './substitutes.js';
 
 // Kuinka monta minuuttia ennen vuoroa kulkutiedot avautuvat.
-export const ACCESS_LEAD_MIN = 60;
+
+const ACCESS_LEAD_MIN = 60;
+
 // Kuinka pitkältä ajalta eteenpäin luovutustarpeita etsitään.
+
 const HANDOVER_LOOKAHEAD_DAYS = 14;
 
 // Vuoron alku ja loppu Date-olioina.
+
 function shiftTimes(shift) {
   const day = parseDate(shift.date);
   const start = new Date(day.getTime());
@@ -26,6 +30,7 @@ function shiftTimes(shift) {
 }
 
 // Kulkutietojen voimassaolo: { open, opensAt, closesAt }.
+
 export function accessWindow(shift, now = new Date()) {
   const { start, end } = shiftTimes(shift);
   const opensAt = new Date(start.getTime() - ACCESS_LEAD_MIN * 60000);
@@ -33,21 +38,24 @@ export function accessWindow(shift, now = new Date()) {
 }
 
 // Kuka vuoron oikeasti tekee: nimetty ja vahvistettu tekijä, muuten null.
+
 export function shiftDoer(shift) {
   return shift.status === 'ok' || shift.status === 'substituted' ? shift.employeeId : null;
 }
 
 // Saako käyttäjä nähdä vuoron kulkutiedot juuri nyt?
+
 export function canSeeAccess(shift, userId, now = new Date()) {
   return shiftDoer(shift) === userId && accessWindow(shift, now).open;
 }
 
-export function supervisorOf(data) {
+function supervisorOf(data) {
   return data.users.find((u) => u.role === 'esihenkilo' && u.active) ?? null;
 }
 
 // Luovutustarve yhdelle vuorolle: avain on käyttäjällä, mutta vuoron tekee joku muu.
 // Palauttaa { key, shift, toId, toSupervisor } tai null.
+
 export function handoverForShift(data, userId, shift) {
   const key = data.keys.find((k) => k.siteId === shift.siteId && k.holder === userId);
   if (!key || shift.status === 'postponed') return null;
@@ -56,11 +64,13 @@ export function handoverForShift(data, userId, shift) {
   if (doer === userId) return null;
 
   // Jos tekijää ei ole vielä vahvistettu, avaimesta sovitaan esihenkilön kanssa.
+
   const toId = doer ?? supervisorOf(data)?.id ?? null;
   return { key, shift, toId, toSupervisor: !doer };
 }
 
 // Kaikki käyttäjän avaimet, jotka pitää luovuttaa ennen kohteen seuraavaa vuoroa.
+
 export function keyHandovers(data, userId, now = new Date()) {
   const today = toDateString(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -79,9 +89,10 @@ export function keyHandovers(data, userId, now = new Date()) {
 
 // Vastaanottaja kuittaa avaimen. Palauttaa uudet avaimet ja viestit (alkuperäinen data ei muutu).
 // Esihenkilön kuittaama avain menee toimistolle.
+
 export function confirmHandover(data, messageId, receiverId, now = new Date()) {
   const message = data.messages.find((m) => m.id === messageId);
-  if (!message || message.toId !== receiverId || message.confirmedAt) {
+  if (!message || message.threadId || message.toId !== receiverId || message.confirmedAt) {
     throw new Error('Viestiä ei löydy tai se on jo kuitattu.');
   }
   const key = data.keys.find((k) => k.id === message.keyId);
@@ -103,10 +114,58 @@ export function confirmHandover(data, messageId, receiverId, now = new Date()) {
 
 // Esihenkilö siirtää avaimen (toimistolle, työntekijälle) tai merkitsee sen kadonneeksi.
 // Palauttaa uudet avaimet; siirto kirjataan historiaan tekijöineen.
+
 export function moveKey(keys, keyId, newHolder, byUserId, now = new Date()) {
   const key = keys.find((k) => k.id === keyId);
   if (!key) throw new Error('Avainta ei löydy.');
   if (key.holder === newHolder) return keys;
   const entry = { from: key.holder, to: newHolder, by: byUserId, at: now.toISOString() };
   return keys.map((k) => (k.id === keyId ? { ...k, holder: newHolder, history: [...(k.history ?? []), entry] } : k));
+}
+
+// ---------- VIESTIKESKUSTELUT ----------
+
+// Avaimen luovutuksesta sovitaan keskusteluna. Ensimmäinen viesti aloittaa keskustelun,
+// ja vastauksissa on threadId = aloitusviestin tunniste. Kuittaus tehdään aloitusviestiin.
+
+// Keskustelun viestit aikajärjestyksessä, aloitusviesti ensin.
+
+export function threadOf(messages, rootId) {
+  return messages
+    .filter((m) => m.id === rootId || m.threadId === rootId)
+    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+}
+
+// Avoimet keskustelut, joissa käyttäjä on osapuolena ja joissa hänelle on kirjoitettu.
+// Uusin ensin. Kuitattu keskustelu on päättynyt.
+
+export function openThreadsFor(messages, userId) {
+  return messages
+    .filter((m) => !m.threadId && !m.confirmedAt && (m.fromId === userId || m.toId === userId))
+    .filter((root) => threadOf(messages, root.id).some((m) => m.toId === userId))
+    .sort((a, b) => {
+      const last = (root) => threadOf(messages, root.id).at(-1).sentAt;
+      return last(b).localeCompare(last(a));
+    });
+}
+
+// Uusi vastaus keskusteluun. Vastaanottaja on keskustelun toinen osapuoli.
+
+export function replyTo(messages, rootId, fromId, text, now = new Date()) {
+  const root = messages.find((m) => m.id === rootId && !m.threadId);
+  if (!root || (root.fromId !== fromId && root.toId !== fromId)) {
+    throw new Error('Keskustelua ei löydy.');
+  }
+  if (root.confirmedAt) throw new Error('Keskustelu on päättynyt, avain on jo kuitattu.');
+  return {
+    id: `m${now.getTime()}`,
+    type: 'key-handover',
+    threadId: root.id,
+    keyId: root.keyId,
+    shiftId: root.shiftId,
+    fromId,
+    toId: root.fromId === fromId ? root.toId : root.fromId,
+    text,
+    sentAt: now.toISOString(),
+  };
 }

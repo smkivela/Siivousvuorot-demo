@@ -9,8 +9,8 @@
   <link rel="icon" href="img/kotova-logo.svg" type="image/svg+xml">
   <link rel="icon" href="img/favicon.png" type="image/png">
 
-  <!-- Sallii vain omat tiedostot: suojaa mm. upotetuilta haitallisilta skripteiltä -->
-   
+  <!-- Sallii vain sivuston omat tiedostot. Suojaa mm. upotetuilta haitallisilta skripteiltä. -->
+
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
   <meta name="robots" content="noindex">
   <title>Kirjaudu - Siivousvuorot (demo)</title>
@@ -18,12 +18,12 @@
   <script type="module" src="js/login.js"></script>
 </head>
 
-
 <body class="login-page">
 
   <main class="login-shell">
 
-    <!-- Brändipaneeli: kertoo heti, mitä järjestelmä tekee -->
+    <!-- BRÄNDIPANEELI: Kertoo heti, mitä järjestelmä tekee. -->
+
     <section class="login-brand" aria-labelledby="login-tagline">
       <img src="img/kotova-logo.svg" alt="Kotova" class="logo logo--ring" width="56" height="56">
       <p class="eyebrow">Siivousvuorot <span class="badge">demo</span></p>
@@ -35,7 +35,8 @@
       </ul>
     </section>
 
-    <!-- Kirjautuminen -->
+    <!-- KIRJAUTUMINEN -->
+
     <section class="login-card" aria-labelledby="login-heading">
       <h2 id="login-heading" class="login-title">Kirjaudu sisään</h2>
 
@@ -56,7 +57,7 @@
         <p class="muted">Klikkaa tunnusta, niin tiedot täyttyvät. Salasana kaikilla: <code>demo123</code></p>
 
         <div class="demo-accounts">
-          <button type="button" class="demo-account" data-username="esihenkilo">
+          <button type="button" class="demo-account demo-account--wide" data-username="esihenkilo">
             <span class="demo-account-role">Esihenkilö</span>
             <span class="demo-account-name">esihenkilo</span>
           </button>
@@ -68,8 +69,15 @@
             <span class="demo-account-role">Siivooja</span>
             <span class="demo-account-name">soili</span>
           </button>
+          <button type="button" class="demo-account" data-username="heta">
+            <span class="demo-account-role">Siivooja</span>
+            <span class="demo-account-name">heta</span>
+          </button>
+          <button type="button" class="demo-account" data-username="aamos">
+            <span class="demo-account-role">Siivooja</span>
+            <span class="demo-account-name">aamos</span>
+          </button>
         </div>
-        <p class="muted small">Muut siivoojat: <code>heta</code>, <code>aamos</code></p>
 
         <button type="button" id="reset-data" class="btn btn-link">Palauta esimerkkidata</button>
       </section>

@@ -10,12 +10,14 @@
 const MINUTES_PER_DAY = 24 * 60;
 
 // Viikonpäivä numerona: 1 = maanantai ... 7 = sunnuntai (JavaScriptissä sunnuntai on 0).
+
 export function isoWeekday(date) {
   return date.getDay() === 0 ? 7 : date.getDay();
 }
 
 // Päivämäärä muotoon VVVV-KK-PP paikallisen ajan mukaan.
 // (toISOString muuntaisi UTC-aikaan, jolloin päivä voisi vaihtua yöllä väärin.)
+
 export function toDateString(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -24,22 +26,27 @@ export function toDateString(date) {
 }
 
 // Merkkijonosta 'VVVV-KK-PP' paikallinen päivämäärä keskiyöltä.
+
 export function parseDate(text) {
   const [y, m, d] = text.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
 
 export function addDays(date, days) {
+
   // Uusi Date-olio, jotta alkuperäinen ei muutu.
+
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 // Annetun päivän viikon maanantai.
+
 export function startOfWeek(date) {
   return addDays(date, 1 - isoWeekday(date));
 }
 
 // '17:00' + 120 min → '19:00'. Keskiyön yli menevä aika kiertää ympäri ('23:30' + 60 → '00:30').
+
 export function addMinutes(time, minutes) {
   const [h, m] = time.split(':').map(Number);
   const total = (((h * 60 + m + minutes) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
@@ -47,6 +54,7 @@ export function addMinutes(time, minutes) {
 }
 
 // ISO-viikkonumero (Suomessa käytetty): viikko 1 on se, jolla on vuoden ensimmäinen torstai.
+
 export function isoWeekNumber(date) {
   const thursday = addDays(date, 4 - isoWeekday(date));
   const firstJan = new Date(thursday.getFullYear(), 0, 1);
@@ -54,6 +62,7 @@ export function isoWeekNumber(date) {
 }
 
 // '17:00' → 1020 (minuuttia keskiyöstä)
+
 export function toMinutes(time) {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + m;
@@ -62,6 +71,7 @@ export function toMinutes(time) {
 // Etsii saman työntekijän sopimukset, jotka menevät päällekkäin uuden sopimuksen kanssa
 // samana viikonpäivänä. Palauttaa listan { contract, weekdays }.
 // Rajoitus: keskiyön yli jatkuvia vuoroja ei tarkisteta seuraavan päivän osalta.
+
 export function findConflicts(contracts, candidate) {
   if (!candidate.employeeId) return [];
 
@@ -77,7 +87,9 @@ export function findConflicts(contracts, candidate) {
 
     const otherStart = toMinutes(other.start);
     const otherEnd = otherStart + other.durationMin;
+
     // Kaksi aikaväliä menevät päällekkäin, jos kumpikin alkaa ennen kuin toinen loppuu.
+
     if (start < otherEnd && otherStart < end) {
       conflicts.push({ contract: other, weekdays: sharedDays });
     }
@@ -89,6 +101,7 @@ export function findConflicts(contracts, candidate) {
 // Luo vuorot sopimuksista annetulle aikavälille (from + days päivää).
 // Sopimuksen startDate (valinnainen) estää vuorot ennen sopimuksen alkua.
 // Palauttaa vuorot aikajärjestyksessä.
+
 export function generateShifts(contracts, from, days) {
   const shifts = [];
 
@@ -118,6 +131,7 @@ export function generateShifts(contracts, from, days) {
 }
 
 // Yhden viikon vuorot. weekStart: mikä tahansa viikon päivä; viikko alkaa aina maanantaista.
+
 export function generateWeekShifts(contracts, weekStart) {
   return generateShifts(contracts, startOfWeek(weekStart), 7);
 }

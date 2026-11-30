@@ -1,4 +1,5 @@
-// Poissaolojen ja sijaisehdotusten testit. Aja projektin juuresta: npm test
+// Poissaolojen ja sijaisehdotusten testit. Aja projektin juuresta komennolla npm test.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -7,6 +8,7 @@ import { generateShifts, parseDate } from '../js/schedule.js';
 import { sampleData } from '../js/data.js';
 
 // Raimo (u3) siivoaa Toimisto Kuusen (s1) tiistaisin ja perjantaisin 17–19. Avain A-17 on hänellä.
+
 const TUESDAY = '2026-12-01';
 const FRIDAY = '2026-12-04';
 
@@ -19,6 +21,7 @@ const raimoSick = (from = TUESDAY, to = FRIDAY) => ({
 });
 
 // Toimisto Kuusen vuoro annettuna päivänä, poikkeukset huomioiden.
+
 function officeShift(data, date) {
   const shift = generateShifts(data.contracts, parseDate(date), 1).find((s) => s.contractId === 'c1');
   return resolveShift(shift, data);
@@ -91,7 +94,9 @@ test('sairastunut ei ole oman vuoronsa sijaisehdokas', () => {
 test('kohteen tunteva sijainen on listan kärjessä perusteluineen', () => {
   const data = freshData({ absences: [raimoSick()] });
   const { available } = suggestSubstitutes(officeShift(data, TUESDAY), data);
+
   // Heta on käynyt kohteessa 6 kertaa, Aamos kerran, Soili ei koskaan.
+
   assert.deepEqual(names(available), ['heta', 'aamos', 'soili']);
   assert.ok(available[0].reasons.some((r) => r.text === 'Käynyt kohteessa 6 kertaa' && r.tone === 'plus'));
   assert.ok(available[2].reasons.some((r) => r.tone === 'minus' && r.text.startsWith('Ei ole käynyt')));
@@ -99,14 +104,19 @@ test('kohteen tunteva sijainen on listan kärjessä perusteluineen', () => {
 
 test('avaimen haltija nousee kärkeen', () => {
   const data = freshData({ absences: [raimoSick()] });
-  data.keys.find((k) => k.code === 'A-17').holder = 'u5'; // Aamoksella on avain
+
+  // Avain A-17 on Aamoksella.
+
+  data.keys.find((k) => k.code === 'A-17').holder = 'u5';
   const { available } = suggestSubstitutes(officeShift(data, TUESDAY), data);
   assert.equal(available[0].employee.username, 'aamos');
   assert.ok(available[0].reasons.some((r) => r.text === 'Avain A-17 hallussa'));
 });
 
 test('päällekkäinen vuoro estää sijaisuuden ja syy kerrotaan', () => {
+
   // Perjantaina Soili siivoaa Hymyn 18.00–19.30, joka menee päällekkäin 17–19 vuoron kanssa.
+
   const data = freshData({ absences: [raimoSick()] });
   const { available, unavailable } = suggestSubstitutes(officeShift(data, FRIDAY), data);
   assert.ok(!names(available).includes('soili'));
@@ -124,7 +134,9 @@ test('poissaoleva työntekijä ei ole käytettävissä', () => {
 
 test('liian lyhyt siirtymäaika ja liian pitkä työpäivä huomioidaan', () => {
   const data = freshData({ absences: [raimoSick()] });
+
   // Aamoksella on tiistaina vuoro 10.00–16.50: 10 min siirtymä ja päivä venyisi yli 8 tunnin.
+
   data.contracts.push({ id: 'cx', siteId: 's3', weekdays: [2], start: '10:00', durationMin: 410, employeeId: 'u5' });
   const { available } = suggestSubstitutes(officeShift(data, TUESDAY), data);
   const aamos = available.find((c) => c.employee.username === 'aamos');
@@ -143,7 +155,8 @@ test('työntekijä hyväksyy pyynnön: vuoro katettu', () => {
 
 test('työntekijä kieltäytyy: vuoro aukeaa, eikä häntä ehdoteta uudelleen', () => {
   const request = { type: 'substitute', employeeId: 'u4', accepted: false };
-  const answered = answerRequest(request, 'u4', false);
+  assert.throws(() => answerRequest(request, 'u4', false), 'syy on pakollinen');
+  const answered = answerRequest(request, 'u4', false, { reason: 'tunnit', note: 'Pääsisin klo 18 jälkeen.' });
   const data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: answered } });
   const shift = officeShift(data, TUESDAY);
   assert.equal(shift.status, 'uncovered');
@@ -151,7 +164,7 @@ test('työntekijä kieltäytyy: vuoro aukeaa, eikä häntä ehdoteta uudelleen',
 
   const { available, unavailable } = suggestSubstitutes(shift, data);
   assert.ok(!names(available).includes('heta'));
-  assert.equal(unavailable.find((u) => u.employee.username === 'heta').reason, 'kieltäytyi tästä vuorosta');
+  assert.equal(unavailable.find((u) => u.employee.username === 'heta').reason, 'kieltäytyi: tunnit täynnä – "Pääsisin klo 18 jälkeen."');
 });
 
 test('vain pyynnön saanut voi vastata siihen', () => {

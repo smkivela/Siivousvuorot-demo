@@ -5,26 +5,26 @@ import { generateShifts, parseDate } from './schedule.js';
 import { el, formatDateShort, formatTime, showToast } from './dom.js';
 import { findAbsence, resolveShift } from './substitutes.js';
 import { accessWindow, canSeeAccess, handoverForShift, shiftDoer } from './keys.js';
+import { messageThread } from './message-thread.js';
 
 // Merkinnät tekee joko siivouksen tilannut taho tai siivoojan esihenkilö.
-const COMMENT_FROM = { tilaaja: 'Tilaaja', esihenkilo: 'Esihenkilö' };
 
-// '2026-11-30T10:05:00Z' → '30.11. klo 12.05'
-function formatSent(iso) {
-  const d = new Date(iso);
-  return `${d.getDate()}.${d.getMonth() + 1}. klo ${d.getHours()}.${String(d.getMinutes()).padStart(2, '0')}`;
-}
+const COMMENT_FROM = { tilaaja: 'Tilaaja', esihenkilo: 'Esihenkilö' };
 
 const formatClock = (date) => `${date.getHours()}.${String(date.getMinutes()).padStart(2, '0')}`;
 
 // getData() palauttaa ajantasaisen datan, save(data) tallentaa ja päivittää sivun.
+
 export function createShiftDetails({ container, user, getData, save, onClose }) {
   let selectedId = null;
   let composing = false;
+
   // Kulkutietojen katselu kirjataan lokiin kerran per vuoro ja sivulataus.
+
   const logged = new Set();
 
   // Vuoron tunniste on muotoa 'c1@2026-12-01', joten vuoro voidaan luoda uudelleen sen perusteella.
+
   function findShift(data, id) {
     const date = id.split('@')[1];
     const shift = generateShifts(data.contracts, parseDate(date), 1).find((s) => s.id === id);
@@ -60,6 +60,7 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
     const away = findAbsence(data.absences, user.id, shift.date);
 
     // ---------- TILA ----------
+
     let pill;
     if (iDoIt) pill = shift.status === 'substituted' ? ['sub', 'Sijaisuus'] : ['ok', 'Oma vuoro'];
     else if (shift.status === 'pending' && shift.pendingEmployeeId === user.id) pill = ['pending', 'Sijaisuuspyyntö'];
@@ -67,15 +68,18 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
     else pill = ['muted', 'Ei sinun vuorosi'];
 
     // ---------- AVAIN ----------
+
     const key = data.keys.find((k) => k.siteId === shift.siteId);
     const handover = handoverForShift(data, user.id, shift);
     let keyBlock = null;
 
     if (handover) {
       const to = handover.toId;
-      const sent = data.messages
-        .filter((m) => m.keyId === handover.key.id && m.fromId === user.id && m.shiftId === shift.id)
-        .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+
+      // Aiemmin aloitettu keskustelu saman vastaanottajan kanssa jatkuu, muuten aloitetaan uusi.
+
+      const root = data.messages.find((m) =>
+        !m.threadId && m.keyId === handover.key.id && m.shiftId === shift.id && m.fromId === user.id && m.toId === to);
       const deadline = `${formatDateShort(shift.date)} klo ${formatTime(shift.start)}`;
 
       keyBlock = el('div', { class: 'handover' },
@@ -89,41 +93,37 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
                 : `Avain on sinulla, mutta tämän vuoron tekee ${nameOf(to)}. Sovi, miten avain siirtyy hänelle.`),
           ),
         ),
-        sent.length
-          ? el('ul', { class: 'message-list' }, sent.map((m) =>
-            el('li', { class: 'message' },
-              el('p', { class: 'message-meta' },
-                `Sinä → ${nameOf(m.toId)} · ${formatSent(m.sentAt)}`,
-                el('span', { class: `pill ${m.confirmedAt ? 'pill--sub' : 'pill--muted'}` },
-                  m.confirmedAt ? 'Avain kuitattu vastaanotetuksi' : 'Odottaa kuittausta'),
-              ),
-              el('p', { class: 'message-text' }, m.text),
-            )))
-          : null,
-        composing
-          ? messageForm(handover, nameOf(to))
-          : el('button', {
-            type: 'button',
-            class: 'btn btn-primary btn-small',
-            onclick: () => { composing = true; render(); container.querySelector('textarea')?.focus(); },
-          }, sent.length ? 'Lähetä uusi viesti' : 'Sovi luovutuksesta'),
+        root
+          ? messageThread({ data, root, user, save, showSubject: false })
+          : composing
+            ? messageForm(handover, nameOf(to))
+            : el('button', {
+              type: 'button',
+              class: 'btn btn-primary btn-small',
+              onclick: () => { composing = true; render(); container.querySelector('textarea')?.focus(); },
+            }, 'Sovi luovutuksesta'),
       );
     } else if (key && iDoIt) {
+
       // Vuoron tekijä: mistä avain löytyy?
+
       let text;
       if (key.holder === user.id) text = `Avain ${key.code} on sinulla.`;
       else if (key.holder === 'toimisto') text = `Avain ${key.code} noudetaan toimistolta ennen vuoroa.`;
       else if (key.holder === 'kadonnut') text = `Avain ${key.code} on merkitty kadonneeksi. Ota yhteys esihenkilöön.`;
       else text = `Avaimen ${key.code} haltija on ${nameOf(key.holder)}. Hän sopii luovutuksesta kanssasi.`;
 
-      const incoming = data.messages.filter((m) => m.keyId === key.id && m.toId === user.id && !m.confirmedAt);
+      // Avaimen haltijan aloittama keskustelu näkyy myös täällä, ja siihen voi vastata.
+
+      const root = data.messages.find((m) => !m.threadId && m.keyId === key.id && m.toId === user.id && !m.confirmedAt);
       keyBlock = el('div', { class: 'key-info' },
         el('p', {}, el('span', { 'aria-hidden': 'true' }, '🔑 '), text),
-        incoming.map((m) => el('p', { class: 'muted small' }, `Viesti (${nameOf(m.fromId)}): "${m.text}" – kuittaa avain ylhäältä Viestit-kohdasta, kun saat sen.`)),
+        root ? messageThread({ data, root, user, save, showSubject: false }) : null,
       );
     }
 
-    // ---------- KULKUTIEDOT (aikarajattu) ----------
+    // ---------- KULKUTIEDOT ----------
+
     const win = accessWindow(shift);
     let access;
     if (canSeeAccess(shift, user.id)) {
@@ -155,6 +155,7 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
     }
 
     // ---------- KOKOAMINEN ----------
+
     const comments = site.comments ?? [];
     container.replaceChildren(
       el('header', { class: 'details-header' },
@@ -190,7 +191,9 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
         ),
         el('section', { class: 'details-block details-block--wide' },
           el('h3', {}, 'Tehtävät'),
-          el('ul', { class: 'task-list' }, (site.tasks ?? []).map((t) => el('li', {}, t))),
+          site.tasks?.length
+            ? el('ul', { class: 'task-list' }, site.tasks.map((t) => el('li', {}, t)))
+            : el('p', { class: 'muted' }, 'Ei tehtäviä vielä.'),
         ),
       ),
     );
@@ -198,6 +201,7 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
   }
 
   // Viestikenttä avaimen luovutuksesta. Viestin kirjoittaa työntekijä itse.
+
   function messageForm(handover, toName) {
     const textarea = el('textarea', {
       id: 'handover-text',

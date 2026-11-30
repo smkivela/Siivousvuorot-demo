@@ -44,7 +44,8 @@
 
   <main class="container">
 
-    <!-- Ilmoitus avoimista vuoroista: näkyy kaikissa näkymissä -->
+    <!-- ILMOITUSPALKKI: Avoimet vuorot. Näkyy kaikissa näkymissä. -->
+
     <div class="alert" id="open-alert" role="status" hidden>
       <span class="alert-icon" aria-hidden="true">!</span>
       <p id="open-alert-text"></p>
@@ -52,6 +53,7 @@
     </div>
 
     <!-- VIIKKONÄKYMÄ -->
+
     <section id="viikko" class="view" aria-labelledby="viikko-otsikko">
       <div class="view-header">
         <div>
@@ -81,6 +83,7 @@
     </section>
 
     <!-- SOPIMUKSET -->
+
     <section id="sopimukset" class="view" aria-labelledby="sopimukset-otsikko" hidden>
       <div class="view-header">
         <div>
@@ -114,6 +117,19 @@
           <label for="cf-site">Kohde</label>
           <select id="cf-site" name="siteId" required></select>
 
+          <!-- UUSI KOHDE: Näkyy, kun kohdevalikosta valitaan uusi kohde. -->
+
+          <div class="new-site" id="cf-new-site" hidden>
+            <label for="cf-site-name">Kohteen nimi</label>
+            <input id="cf-site-name" name="siteName" maxlength="80" autocomplete="off">
+
+            <label for="cf-site-address">Osoite</label>
+            <input id="cf-site-address" name="siteAddress" maxlength="120" autocomplete="off">
+
+            <label for="cf-site-instructions">Kulkuohje</label>
+            <textarea id="cf-site-instructions" name="siteInstructions" rows="2" maxlength="300"></textarea>
+          </div>
+
           <fieldset>
             <legend>Viikonpäivät</legend>
             <div class="weekday-picker" id="cf-weekdays"></div>
@@ -142,6 +158,10 @@
           <label for="cf-employee">Vakiosiivooja</label>
           <select id="cf-employee" name="employeeId"></select>
 
+          <!-- EHDOTUS: Paras tekijä perusteluineen, päivittyy lomakkeen mukana. -->
+
+          <div class="contract-suggestions" id="cf-suggestions" aria-live="polite"></div>
+
           <p class="form-message" id="cf-message" role="status" hidden></p>
 
           <button type="submit" class="btn btn-primary">Lisää sopimus</button>
@@ -150,6 +170,7 @@
     </section>
 
     <!-- POISSAOLOT JA AVOIMET VUOROT -->
+
     <section id="poissaolot" class="view" aria-labelledby="poissaolot-otsikko" hidden>
       <div class="view-header">
         <div>
@@ -208,6 +229,7 @@
     </section>
 
     <!-- AVAIMET JA KULKUTIEDOT -->
+
     <section id="avaimet" class="view" aria-labelledby="avaimet-otsikko" hidden>
       <div class="view-header">
         <div>
@@ -246,12 +268,20 @@
 
   </main>
 
-  <!-- Vuoron tiedot ja sijaisehdotukset. Sisältö rakennetaan JavaScriptillä. -->
+  <!-- SIJAISIKKUNA: Sisältö rakennetaan JavaScriptillä. -->
+
   <dialog id="shift-dialog" class="dialog" aria-labelledby="sd-title">
     <div id="sd-content"></div>
   </dialog>
 
-  <!-- Lyhyt vahvistusviesti toiminnon jälkeen -->
+  <!-- MUOKKAUSIKKUNA: Sopimus, kohde ja merkinnät. Sisältö rakennetaan JavaScriptillä. -->
+
+  <dialog id="edit-dialog" class="dialog dialog--wide" aria-labelledby="ed-title">
+    <div id="ed-content"></div>
+  </dialog>
+
+  <!-- VAHVISTUSVIESTI: Näkyy hetken toiminnon jälkeen. -->
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 </body>

@@ -1,4 +1,5 @@
-// Siivoojan viikkokoonnin testit. Aja projektin juuresta: npm test
+// Siivoojan viikkokoonnin testit. Aja projektin juuresta komennolla npm test.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -10,7 +11,9 @@ const MONDAY = parseDate('2026-11-30');
 const fresh = () => structuredClone(sampleData);
 
 test('tunnit ja vuorot lasketaan omista vuoroista', () => {
+
   // Heta: Kahvila Kaneli ma–pe 20–21 = 5 vuoroa, 5 h. Sopimus 10 h/vko.
+
   const s = weekSummary(fresh(), 'u4', MONDAY);
   assert.equal(s.shiftCount, 5);
   assert.equal(s.minutes, 300);
@@ -22,7 +25,7 @@ test('tunnit ja vuorot lasketaan omista vuoroista', () => {
 test('hyväksytty sijaisuus lisää tunteja, odottava pyyntö ei', () => {
   const data = fresh();
   data.absences.push({ id: 'a1', employeeId: 'u3', startDate: '2026-12-01', endDate: '2026-12-04', reason: 'sairas' });
-  data.shiftOverrides['c1@2026-12-01'] = { type: 'substitute', employeeId: 'u4', accepted: false, declinedBy: [] };
+  data.shiftOverrides['c1@2026-12-01'] = { type: 'substitute', employeeId: 'u4', accepted: false, declines: [] };
 
   let s = weekSummary(data, 'u4', MONDAY);
   assert.equal(s.minutes, 300);
@@ -47,7 +50,9 @@ test('poissaolo vähentää tunteja ja näkyy menetettyinä vuoroina', () => {
 
 test('seuraava vuoro: käynnissä oleva lasketaan, päättynyt ei', () => {
   const data = fresh();
+
   // Heta siivoaa Kanelin ma 20–21.
+
   assert.equal(nextShift(data, 'u4', new Date(2026, 10, 30, 12, 0)).date, '2026-11-30');
   assert.equal(nextShift(data, 'u4', new Date(2026, 10, 30, 20, 30)).date, '2026-11-30', 'käynnissä');
   assert.equal(nextShift(data, 'u4', new Date(2026, 10, 30, 21, 5)).date, '2026-12-01', 'päättynyt');
@@ -56,7 +61,9 @@ test('seuraava vuoro: käynnissä oleva lasketaan, päättynyt ei', () => {
 test('seuraava vuoro ohittaa poissaolon', () => {
   const data = fresh();
   data.absences.push({ id: 'a1', employeeId: 'u3', startDate: '2026-12-01', endDate: '2026-12-01', reason: 'sairas' });
+
   // Raimo: ti 1.12. sairas, seuraava on pe 4.12.
+
   assert.equal(nextShift(data, 'u3', new Date(2026, 10, 30, 12, 0)).date, '2026-12-04');
 });
 

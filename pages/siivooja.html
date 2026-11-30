@@ -37,13 +37,16 @@
   <main class="container">
     <div class="page-top">
       <p class="greeting" id="greeting"></p>
-      <!-- Poissaolo on harvinainen toiminto, joten lomake on napin takana -->
+
+      <!-- Poissaolo on harvinainen toiminto, joten lomake on napin takana. -->
+
       <button type="button" class="btn btn-ghost btn-small" id="absence-toggle" aria-expanded="false" aria-controls="report-form">
         Ilmoita poissaolo
       </button>
     </div>
 
-    <!-- POISSAOLOILMOITUS: avautuu napista samalle sivulle -->
+    <!-- POISSAOLOILMOITUS: Avautuu napista samalle sivulle. -->
+
     <form id="report-form" class="card form absence-panel" aria-labelledby="absence-title" novalidate hidden>
       <div class="absence-panel-head">
         <div>
@@ -86,20 +89,23 @@
       </div>
     </form>
 
-    <!-- VIESTIT: esim. avaimen luovutus. Näkyy vain, kun kuittaamattomia viestejä on -->
+    <!-- VIESTIT: Avaimen luovutukset. Näkyy vain, kun kuittaamattomia viestejä on. -->
+
     <section class="card inbox" id="inbox" aria-labelledby="inbox-title" hidden>
       <h2 id="inbox-title">Viestit</h2>
       <ul class="message-list" id="inbox-list"></ul>
     </section>
 
-    <!-- SIJAISUUSPYYNNÖT: näkyy vain, kun pyyntöjä on -->
+    <!-- SIJAISUUSPYYNNÖT: Näkyy vain, kun pyyntöjä on. -->
+
     <section class="card requests" id="requests" aria-labelledby="requests-title" hidden>
       <h2 id="requests-title">Sijaisuuspyynnöt</h2>
-      <p class="muted small">Esihenkilö pyytää sinua sijaiseksi. Vuoro tulee kalenteriisi vasta, kun hyväksyt sen.</p>
+      <p class="muted small">Esihenkilö pyytää sinua sijaiseksi. Vuoro tulee kalenteriisi vasta, kun otat sen.</p>
       <ul class="request-list" id="request-list"></ul>
     </section>
 
-    <!-- VIIKKOKALENTERI: sama kuin esihenkilöllä, mutta vain omat vuorot -->
+    <!-- VIIKKOKALENTERI: Sama kuin esihenkilöllä, mutta vain omat vuorot. -->
+
     <section aria-labelledby="viikko-otsikko">
       <div class="view-header">
         <div>
@@ -129,11 +135,13 @@
 
           <p class="muted small calendar-hint">Vinkki: klikkaa vuoroa, niin näet kommentit, tehtävät ja kulkutiedot.</p>
 
-          <!-- VALITUN VUORON TIEDOT: avautuu suoraan kalenterin alle -->
+          <!-- VALITUN VUORON TIEDOT: Avautuu suoraan kalenterin alle. -->
+
           <section class="card shift-details" id="shift-details" aria-labelledby="details-title" tabindex="-1" hidden></section>
         </div>
 
-        <!-- VIIKKOKOONTI: päivittyy kalenterin viikon mukana -->
+        <!-- VIIKKOKOONTI: Päivittyy kalenterin viikon mukana. -->
+
         <aside class="week-panel" aria-labelledby="panel-title">
           <h2 id="panel-title" class="visually-hidden">Viikon koonti</h2>
 
@@ -166,6 +174,8 @@
     </section>
 
   </main>
+
+  <!-- VAHVISTUSVIESTI: Näkyy hetken toiminnon jälkeen. -->
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>

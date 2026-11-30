@@ -5,16 +5,19 @@ import { addDays, generateWeekShifts, startOfWeek, toDateString, toMinutes } fro
 import { findAbsence, resolveShift, resolvedShifts } from './substitutes.js';
 
 // Vuorot, jotka työntekijä oikeasti tekee: omat ja hyväksytyt sijaisuudet.
+
 const isWorking = (shift, userId) =>
   shift.employeeId === userId && (shift.status === 'ok' || shift.status === 'substituted');
 
 // Koonti yhdeltä viikolta (weekStart = mikä tahansa viikon päivä).
+
 export function weekSummary(data, userId, weekStart) {
   const shifts = generateWeekShifts(data.contracts, weekStart).map((s) => resolveShift(s, data));
   const working = shifts.filter((s) => isWorking(s, userId));
   const user = data.users.find((u) => u.id === userId);
 
   // Kohteet käyntikertoineen, eniten käydyt ensin.
+
   const bySite = new Map();
   for (const s of working) {
     const entry = bySite.get(s.siteId) ?? { siteId: s.siteId, visits: 0, minutes: 0 };
@@ -24,9 +27,11 @@ export function weekSummary(data, userId, weekStart) {
   }
 
   // Omat vuorot, joita ei tehdä poissaolon tai siirron takia.
+
   const missedShifts = shifts.filter((s) => s.originalEmployeeId === userId && !isWorking(s, userId)).length;
 
   // Poissaolopäivät tällä viikolla.
+
   const monday = startOfWeek(weekStart);
   const absentDays = Array.from({ length: 7 }, (_, i) => toDateString(addDays(monday, i)))
     .filter((date) => findAbsence(data.absences, userId, date)).length;
@@ -45,6 +50,7 @@ export function weekSummary(data, userId, weekStart) {
 }
 
 // Seuraava vuoro nyt-hetkestä eteenpäin (enintään kaksi viikkoa). Käynnissä oleva vuoro lasketaan mukaan.
+
 export function nextShift(data, userId, now = new Date()) {
   const today = toDateString(now);
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -56,6 +62,7 @@ export function nextShift(data, userId, now = new Date()) {
 }
 
 // Avaimet, jotka ovat työntekijän hallussa.
+
 export function keysHeldBy(data, userId) {
   return data.keys.filter((k) => k.holder === userId);
 }

@@ -27,6 +27,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 // Demotunnuksen klikkaus täyttää tunnuksen ja salasanan, jotta kokeilu on helppoa.
+
 for (const button of document.querySelectorAll('.demo-account')) {
   button.addEventListener('click', () => {
     form.username.value = button.dataset.username;

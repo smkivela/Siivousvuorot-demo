@@ -2,14 +2,16 @@
 // Selaimen oma dialog hoitaa saavutettavuuden: Esc sulkee, ja kohdistus pysyy ikkunan sisällä.
 
 import { el, formatDateShort, formatTime, showToast } from './dom.js';
-import { ABSENCE_REASONS, keyStatus, suggestSubstitutes } from './substitutes.js';
+import { ABSENCE_REASONS, describeDecline, keyStatus, suggestSubstitutes } from './substitutes.js';
 
 // getData: palauttaa ajantasaisen datan. save: tallentaa ja päivittää näkymät.
+
 export function createShiftDialog({ getData, save }) {
   const dialog = document.getElementById('shift-dialog');
   const content = document.getElementById('sd-content');
 
   // Klikkaus ikkunan ulkopuolelle (taustalle) sulkee sen.
+
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -21,6 +23,7 @@ export function createShiftDialog({ getData, save }) {
     const when = `${formatDateShort(shift.date)} klo ${formatTime(shift.start)}–${formatTime(shift.end)}`;
 
     // Muutos tallennetaan, ikkuna suljetaan ja käyttäjä saa vahvistuksen.
+
     function apply(change, message) {
       const fresh = getData();
       fresh.shiftOverrides ??= {};
@@ -32,15 +35,21 @@ export function createShiftDialog({ getData, save }) {
     }
 
     // Kieltäytyneet säilyvät muistissa, vaikka vuoron tila muuttuu.
-    const declinedBy = shift.declinedBy ?? [];
-    const declinedText = declinedBy.length
-      ? ` ${declinedBy.map(nameOf).join(', ')} ${declinedBy.length === 1 ? 'kieltäytyi' : 'kieltäytyivät'} sijaisuudesta.`
-      : '';
+
+    const declines = shift.declines ?? [];
+    const declinedText = declines
+      .map((d) => {
+        const text = ` ${nameOf(d.employeeId)} kieltäytyi: ${describeDecline(d)}`;
+        return /[.!?]"?$/.test(text) ? text : `${text}.`;
+      })
+      .join('');
 
     // Vuoron vapauttaminen: kieltäytyneiden lista säilyy, muuten poikkeus poistetaan.
-    const reopen = () => (declinedBy.length ? { type: 'open', declinedBy } : null);
+
+    const reopen = () => (declines.length ? { type: 'open', declines } : null);
 
     // ---------- TILA ----------
+
     let statusText;
     let statusClass = 'status-box';
     if (shift.status === 'uncovered' && shift.absentEmployeeId) {
@@ -59,25 +68,26 @@ export function createShiftDialog({ getData, save }) {
         ? `${nameOf(shift.employeeId)} hyväksyi sijaisuuden. Vakiosiivooja ${nameOf(shift.originalEmployeeId)} on poissa.`
         : `${nameOf(shift.employeeId)} hyväksyi käynnin.`;
       statusClass += ' status-box--sub';
-    } else if (shift.status === 'postponed') {
+    } else {
       statusText = 'Käynti on merkitty siirrettäväksi. Sovi asiakkaan kanssa uusi aika.';
       statusClass += ' status-box--postponed';
-    } else {
-      statusText = `Tekijänä ${nameOf(shift.employeeId)}.`;
-      statusClass += ' status-box--ok';
     }
 
     // ---------- AVAINVAROITUS ----------
+
     const key = keyStatus(shift, data);
     let keyWarning = null;
     if (key?.holder === 'kadonnut') {
       keyWarning = `Kohteen avain ${key.key.code} on merkitty kadonneeksi. Sovi asiakkaan kanssa, miten sijainen pääsee sisään.`;
     } else if (key?.holderAbsent) {
+
       // Nimeä ei taivuteta (Kettunen → Kettusella), joten lause on muotoiltu perusmuodolle.
+
       keyWarning = `Avaimen ${key.key.code} haltija ${nameOf(key.holder)} on poissa. Sovi avaimen luovutus ennen vuoroa.`;
     }
 
     // Onko avaimen haltija jo lähettänyt viestin luovutuksesta?
+
     const handoverMsg = key && (data.messages ?? [])
       .filter((m) => m.keyId === key.key.id && m.fromId === key.holder)
       .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
@@ -86,6 +96,7 @@ export function createShiftDialog({ getData, save }) {
     }
 
     // ---------- EHDOKKAAT ----------
+
     const { available, unavailable } = suggestSubstitutes(shift, data);
 
     const candidateItems = available.map((c, index) => {
@@ -104,26 +115,29 @@ export function createShiftDialog({ getData, save }) {
           : el('button', {
             type: 'button',
             class: `btn ${index === 0 ? 'btn-primary' : 'btn-ghost'} btn-small`,
+
             // Ikkunan auetessa kohdistus menee suoraan parhaaseen ehdotukseen.
+
             autofocus: index === 0,
+
             // Valinta ei vielä nimeä sijaista: työntekijän pitää hyväksyä pyyntö.
+
             onclick: () => apply(
-              { type: 'substitute', employeeId: c.employee.id, accepted: false, declinedBy, requestedAt: new Date().toISOString() },
+              { type: 'substitute', employeeId: c.employee.id, accepted: false, declines, requestedAt: new Date().toISOString() },
               `Sijaisuuspyyntö lähetetty: ${c.employee.name}`,
             ),
           }, 'Lähetä pyyntö'),
       );
     });
 
-    const showCandidates = shift.status !== 'ok';
-
     // ---------- TOIMINNOT ----------
+
     const actions = [];
     if (shift.status === 'uncovered') {
       actions.push(el('button', {
         type: 'button',
         class: 'btn btn-link',
-        onclick: () => apply({ type: 'postponed', declinedBy }, `${siteName} ${formatDateShort(shift.date)} merkitty siirrettäväksi`),
+        onclick: () => apply({ type: 'postponed', declines }, `${siteName} ${formatDateShort(shift.date)} merkitty siirrettäväksi`),
       }, 'Ei sopivaa tekijää: merkitse käynti siirrettäväksi'));
     }
     if (shift.status === 'substituted') {
@@ -158,8 +172,7 @@ export function createShiftDialog({ getData, save }) {
       ),
       el('p', { class: statusClass }, statusText),
       keyWarning ? el('p', { class: 'status-box status-box--warning' }, keyWarning) : null,
-      showCandidates
-        ? el('section', { 'aria-labelledby': 'sd-candidates' },
+      el('section', { 'aria-labelledby': 'sd-candidates' },
           el('h3', { id: 'sd-candidates' }, 'Sijaisehdotukset'),
           available.length
             ? el('ol', { class: 'candidate-list' }, candidateItems)
@@ -170,8 +183,7 @@ export function createShiftDialog({ getData, save }) {
               el('ul', {}, unavailable.map((u) => el('li', {}, el('strong', {}, u.employee.name), ` – ${u.reason}`))),
             )
             : null,
-        )
-        : null,
+      ),
       actions.length ? el('footer', { class: 'dialog-footer' }, actions) : null,
     );
 

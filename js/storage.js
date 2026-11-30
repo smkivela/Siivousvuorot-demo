@@ -7,16 +7,15 @@ const STORAGE_KEY = 'siivousdemo-data';
 
 export function loadData() {
   const saved = localStorage.getItem(STORAGE_KEY);
+
+  // Rikkinäinen tai vanhentunut (eri versio) data korvataan esimerkkidatalla.
+
   if (saved) {
     try {
       const data = JSON.parse(saved);
-
-      // Vanhentunut esimerkkidata korvataan uudella.
-
       if (data.version === DATA_VERSION) return data;
     } catch {
-
-      // Jos tallennettu data on rikki, aloitetaan alusta.
+      return resetData();
     }
   }
   return resetData();

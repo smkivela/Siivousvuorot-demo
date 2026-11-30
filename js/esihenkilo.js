@@ -15,12 +15,15 @@ import {
   showToast,
   WEEKDAY_SHORT,
 } from './dom.js';
-import { ABSENCE_REASONS, keyStatus, resolveShift, resolvedShifts } from './substitutes.js';
+import { ABSENCE_REASONS, keyStatus, resolveShift, resolvedShifts, suggestForContract } from './substitutes.js';
 import { createShiftDialog } from './shift-dialog.js';
 import { createWeekView } from './week-view.js';
-import { confirmHandover, moveKey, shiftDoer } from './keys.js';
+import { createContractEditor } from './contract-edit.js';
+import { moveKey, shiftDoer, openThreadsFor } from './keys.js';
+import { messageThread } from './message-thread.js';
 
 // Kuinka pitkälle eteenpäin avoimia vuoroja seurataan.
+
 const LOOKAHEAD_DAYS = 14;
 
 const user = requireRole('esihenkilo');
@@ -37,6 +40,7 @@ if (user) {
   const cleaners = () => data.users.filter((u) => u.role === 'siivooja' && u.active);
 
   // Tallentaa muutokset ja päivittää kaikki näkymät.
+
   function save(newData) {
     data = newData;
     saveData(data);
@@ -44,8 +48,10 @@ if (user) {
   }
 
   const shiftDialog = createShiftDialog({ getData: () => structuredClone(data), save });
+  const contractEditor = createContractEditor({ getData: () => structuredClone(data), save, user });
 
   // ---------- VÄLILEHDET ----------
+
   // Näkymä valitaan osoitteen #-osasta, jolloin selaimen takaisin-nappi ja kirjanmerkit toimivat.
 
   const views = [...document.querySelectorAll('.view')];
@@ -55,7 +61,9 @@ if (user) {
     const id = location.hash.slice(1) || 'viikko';
     const target = views.some((v) => v.id === id) ? id : 'viikko';
     views.forEach((v) => { v.hidden = v.id !== target; });
+
     // Poissaolonäkymässä sama lista on jo näkyvissä, joten ilmoituspalkkia ei tarvita.
+
     document.body.dataset.view = target;
     tabs.forEach((t) => {
       if (t.getAttribute('href') === `#${target}`) t.setAttribute('aria-current', 'page');
@@ -69,6 +77,7 @@ if (user) {
   // ---------- VIIKKONÄKYMÄ ----------
 
   // Vuoron tila tekstinä kortin alariville.
+
   function shiftLabel(shift) {
     switch (shift.status) {
       case 'substituted': return `Sijainen: ${employeeName(shift.employeeId)}`;
@@ -103,6 +112,7 @@ if (user) {
     ];
 
     // Kunnossa oleva vuoro on pelkkä tieto, muut avaavat sijaisikkunan.
+
     if (shift.status === 'ok') {
       return el('li', { class: `shift ${STATUS_CLASS.ok}` }, body);
     }
@@ -117,6 +127,7 @@ if (user) {
   }
 
   // Viikkokalenteri: kaikkien vuorot tiloineen (poissaolot, sijaiset ja siirrot huomioitu).
+
   const weekView = createWeekView({
     getShifts: (weekStart) => generateWeekShifts(data.contracts, weekStart).map((s) => resolveShift(s, data)),
     card: shiftCard,
@@ -131,7 +142,7 @@ if (user) {
     },
   });
 
-  //  SOPIMUKSET 
+  // ---------- SOPIMUKSET ----------
 
   function renderContracts() {
     const body = document.getElementById('contracts-body');
@@ -148,6 +159,14 @@ if (user) {
           el('td', {}, `${formatTime(c.start)}–${formatTime(addMinutes(c.start, c.durationMin))}`),
           el('td', {}, name ?? el('span', { class: 'text-danger' }, 'Ei nimetty')),
           el('td', { class: 'cell-actions' },
+            el('button', {
+              type: 'button',
+              class: 'icon-button',
+              title: 'Muokkaa',
+              'aria-label': `Muokkaa sopimusta: ${siteName(c.siteId)}, ${formatWeekdays(c.weekdays)}`,
+              'aria-haspopup': 'dialog',
+              onclick: () => contractEditor.open(c.id),
+            }, el('span', { 'aria-hidden': 'true' }, '✎')),
             el('button', {
               type: 'button',
               class: 'btn btn-link btn-danger',
@@ -172,15 +191,23 @@ if (user) {
     renderAll();
   }
 
+  // Kohdevalikon arvo, joka avaa uuden kohteen kentät.
+
+  const NEW_SITE = 'uusi';
+
+  const contractForm = document.getElementById('contract-form');
+  const employeeSelect = document.getElementById('cf-employee');
+
   // Lomakkeen valintalistat täytetään datasta.
+
   function fillForm() {
     const siteSelect = document.getElementById('cf-site');
     siteSelect.replaceChildren(
       el('option', { value: '' }, 'Valitse kohde'),
       ...data.sites.map((s) => el('option', { value: s.id }, s.name)),
+      el('option', { value: NEW_SITE }, '+ Uusi kohde…'),
     );
 
-    const employeeSelect = document.getElementById('cf-employee');
     employeeSelect.replaceChildren(
       el('option', { value: '' }, 'Ei vielä nimetty'),
       ...cleaners().map((u) => el('option', { value: u.id }, u.name)),
@@ -203,7 +230,74 @@ if (user) {
     msg.hidden = false;
   }
 
-  document.getElementById('contract-form').addEventListener('submit', (event) => {
+  // Lomakkeen tiedoista muodostettu sopimus. Uudelle kohteelle käytetään väliaikaista tunnistetta.
+
+  function draftContract() {
+    const fd = new FormData(contractForm);
+    return {
+      id: `c${Date.now()}`,
+      siteId: fd.get('siteId'),
+      weekdays: fd.getAll('weekdays').map(Number),
+      start: fd.get('start'),
+      durationMin: Number(fd.get('durationMin')),
+      employeeId: fd.get('employeeId') || null,
+    };
+  }
+
+  // Ehdotus parhaasta tekijästä. Päivittyy aina, kun kohde, päivät tai aika muuttuvat.
+
+  function renderSuggestions() {
+    const box = document.getElementById('cf-suggestions');
+    const draft = draftContract();
+    if (!draft.siteId || draft.weekdays.length === 0 || !draft.start) {
+      box.replaceChildren(el('p', { class: 'muted small' }, 'Valitse kohde, päivät ja aika, niin saat ehdotuksen siivoojasta.'));
+      return;
+    }
+
+    const { available, unavailable } = suggestForContract(data, draft);
+    box.replaceChildren(
+      el('p', { class: 'form-label' }, 'Ehdotetut siivoojat'),
+      el('ol', { class: 'candidate-list' }, available.slice(0, 3).map((c, index) => {
+        const chosen = draft.employeeId === c.employee.id;
+        return el('li', { class: `candidate${index === 0 ? ' candidate--best' : ''}${chosen ? ' candidate--chosen' : ''}` },
+          el('div', { class: 'candidate-head' },
+            el('span', { class: 'candidate-name' }, c.employee.name),
+            index === 0 ? el('span', { class: 'pill pill--best' }, 'Paras ehdotus') : null,
+          ),
+          el('ul', { class: 'reason-list', 'aria-label': 'Perustelut' },
+            c.reasons.map((r) => el('li', { class: `reason reason--${r.tone}` }, r.text))),
+          chosen
+            ? el('span', { class: 'pill pill--sub' }, 'Valittu')
+            : el('button', {
+              type: 'button',
+              class: 'btn btn-ghost btn-small',
+              onclick: () => {
+                employeeSelect.value = c.employee.id;
+                renderSuggestions();
+              },
+            }, 'Valitse'),
+        );
+      })),
+      unavailable.length
+        ? el('details', { class: 'unavailable' },
+          el('summary', {}, `Ei käytettävissä (${unavailable.length})`),
+          el('ul', {}, unavailable.map((u) => el('li', {}, el('strong', {}, u.employee.name), ` – ${u.reason}`))))
+        : null,
+    );
+  }
+
+  contractForm.addEventListener('change', (event) => {
+    if (event.target.id === 'cf-site') {
+      const isNew = event.target.value === NEW_SITE;
+      document.getElementById('cf-new-site').hidden = !isNew;
+      if (isNew) document.getElementById('cf-site-name').focus();
+    }
+    renderSuggestions();
+  });
+
+  contractForm.addEventListener('input', renderSuggestions);
+
+  contractForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.target;
     const fd = new FormData(form);
@@ -222,6 +316,24 @@ if (user) {
     };
 
     if (!contract.siteId) return showMessage('Valitse kohde.', 'error');
+
+    // Uusi kohde luodaan samalla, kun sopimus lisätään.
+
+    let newSite = null;
+    if (contract.siteId === NEW_SITE) {
+      const name = fd.get('siteName').trim();
+      if (!name) return showMessage('Anna uudelle kohteelle nimi.', 'error');
+      newSite = {
+        id: `s${Date.now()}`,
+        name,
+        address: fd.get('siteAddress').trim(),
+        instructions: fd.get('siteInstructions').trim(),
+        accessInfo: null,
+        tasks: [],
+        comments: [],
+      };
+      contract.siteId = newSite.id;
+    }
     if (contract.weekdays.length === 0) return showMessage('Valitse vähintään yksi viikonpäivä.', 'error');
     if (!contract.start) return showMessage('Anna aloitusaika.', 'error');
 
@@ -235,8 +347,10 @@ if (user) {
       return showMessage(`${who} on jo varattu samaan aikaan: ${details}. Valitse toinen aika tai siivooja.`, 'error');
     }
 
+    if (newSite) data.sites.push(newSite);
     data.contracts.push(contract);
     saveData(data);
+    fillForm();
     renderAll();
 
     const perWeek = contract.weekdays.length;
@@ -246,10 +360,12 @@ if (user) {
       'success',
     );
     form.reset();
+    document.getElementById('cf-new-site').hidden = true;
+    renderSuggestions();
   });
 
   // Jos tiedot muuttuvat toisessa välilehdessä (esim. siivooja ilmoittaa poissaolon), päivitetään näkymä.
-  
+
   window.addEventListener('storage', () => {
     data = loadData();
     renderAll();
@@ -391,7 +507,7 @@ if (user) {
     save({ ...data, absences: [...data.absences, absence] });
 
     // Kerrotaan heti, mitä poissaolo tarkoittaa käytännössä.
-    
+
     const days = Math.round((Date.parse(absence.endDate) - Date.parse(absence.startDate)) / 86400000) + 1;
     const affected = resolvedShifts(data, new Date(`${absence.startDate}T00:00`), days)
       .filter((s) => s.absentEmployeeId === absence.employeeId && s.status === 'uncovered').length;
@@ -403,36 +519,12 @@ if (user) {
   });
 
   // Viestit esihenkilölle, esim. sairastunut palauttaa avaimen toimistolle.
-  function renderInbox() {
-    const incoming = data.messages
-      .filter((m) => m.toId === user.id && !m.confirmedAt)
-      .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
-    document.getElementById('sup-inbox-card').hidden = incoming.length === 0;
 
-    document.getElementById('sup-inbox').replaceChildren(...incoming.map((m) => {
-      const key = data.keys.find((k) => k.id === m.keyId);
-      const sent = new Date(m.sentAt);
-      return el('li', { class: 'message' },
-        el('p', { class: 'message-meta' },
-          `${employeeName(m.fromId)} · ${sent.getDate()}.${sent.getMonth() + 1}. klo ${sent.getHours()}.${String(sent.getMinutes()).padStart(2, '0')}`),
-        el('p', { class: 'message-subject' }, `Avain ${key?.code ?? ''} – ${siteName(key?.siteId)}`),
-        el('p', { class: 'message-text' }, m.text),
-        key?.holder === m.fromId
-          ? el('button', {
-            type: 'button',
-            class: 'btn btn-ghost btn-small',
-            onclick: () => {
-              try {
-                save({ ...data, ...confirmHandover(data, m.id, user.id) });
-                showToast(`Avain ${key.code} kuitattu toimistolle.`);
-              } catch (error) {
-                showToast(error.message);
-              }
-            },
-          }, 'Kuittaa avain toimistolle')
-          : null,
-      );
-    }));
+  function renderInbox() {
+    const threads = openThreadsFor(data.messages, user.id);
+    document.getElementById('sup-inbox-card').hidden = threads.length === 0;
+    document.getElementById('sup-inbox').replaceChildren(...threads.map((root) =>
+      el('li', { class: 'message' }, messageThread({ data: structuredClone(data), root, user, save }))));
   }
 
   // ---------- AVAIMET ----------
@@ -446,6 +538,7 @@ if (user) {
   }
 
   // Avaimen tila suhteessa kohteen seuraavaan vuoroon.
+
   function keyState(key, next) {
     if (key.holder === 'kadonnut') return { tone: 'danger', text: 'Kadonnut – ilmoita tilaajalle' };
     if (!next) return { tone: 'muted', text: 'Ei vuoroja 2 viikkoon' };
@@ -539,6 +632,7 @@ if (user) {
   }
 
   fillForm();
+  renderSuggestions();
   fillAbsenceForm();
   renderAll();
 }

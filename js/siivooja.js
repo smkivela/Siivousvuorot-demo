@@ -2,14 +2,16 @@ import { requireRole, logout } from './auth.js';
 import { loadData, saveData } from './storage.js';
 import { addDays, generateWeekShifts, parseDate, toDateString } from './schedule.js';
 import { el, fillTopbar, formatDateShort, formatTime, showToast } from './dom.js';
-import { answerRequest, findAbsence, keyStatus, resolveShift, resolvedShifts } from './substitutes.js';
+import { answerRequest, DECLINE_REASONS, findAbsence, keyStatus, resolveShift, resolvedShifts } from './substitutes.js';
 import { createWeekView } from './week-view.js';
 import { createRangePicker, rangeLength } from './date-picker.js';
 import { keysHeldBy, nextShift, weekSummary } from './summary.js';
-import { confirmHandover, keyHandovers } from './keys.js';
+import { keyHandovers, openThreadsFor } from './keys.js';
+import { messageThread } from './message-thread.js';
 import { createShiftDetails } from './shift-details.js';
 
 // 90 → '1,5 h'
+
 const formatHours = (min) => `${String(Math.round((min / 60) * 10) / 10).replace('.', ',')} h`;
 
 const user = requireRole('siivooja');
@@ -23,6 +25,7 @@ if (user) {
   const nameOf = (id) => data.users.find((u) => u.id === id)?.name ?? '';
 
   // Tallentaa ja päivittää näkymät. silent: vain tallennus (esim. lokimerkintä), ei uudelleenpiirtoa.
+
   function save(newData, { silent = false } = {}) {
     data = newData;
     saveData(data);
@@ -30,6 +33,7 @@ if (user) {
   }
 
   // Valitun vuoron tiedot kalenterin alla.
+
   const details = createShiftDetails({
     container: document.getElementById('shift-details'),
     user,
@@ -40,10 +44,13 @@ if (user) {
 
   const today = new Date();
   document.getElementById('greeting').textContent =
+
     // toLocaleDateString palauttaa muodon "maanantaina 30.11.", joten pistettä ei lisätä perään.
+
     `Hei, ${firstName}! Tänään on ${today.toLocaleDateString('fi-FI', { weekday: 'long', day: 'numeric', month: 'numeric' })}`;
 
   // ---------- VIIKKOKALENTERI ----------
+
   // Siivooja näkee vain omat vuoronsa: ne, jotka hän tekee (myös sijaisuudet),
   // ja omat vuoronsa, joista hän on poissa. Muiden vuorot eivät hänelle kuulu.
 
@@ -56,6 +63,7 @@ if (user) {
   const isMyRequest = (s) => s.status === 'pending' && s.pendingEmployeeId === user.id;
 
   // Tila siivoojan näkökulmasta: teenkö vuoron itse, sijaisena vai olenko poissa.
+
   function describe(shift) {
     const site = siteOf(shift.siteId);
     if (isMyRequest(shift)) {
@@ -73,6 +81,7 @@ if (user) {
   }
 
   // Avaimet, jotka pitää luovuttaa: korttiin tulee avainmerkki.
+
   const handoverShiftIds = () => new Set(keyHandovers(data, user.id).map((h) => h.shift.id));
 
   function card(shift) {
@@ -96,6 +105,7 @@ if (user) {
   }
 
   // 'Tänään' ja 'Huomenna' ovat selkeämpiä kuin päivämäärät.
+
   function dayLabel(date) {
     const now = new Date();
     if (date === toDateString(now)) return 'Tänään';
@@ -103,12 +113,13 @@ if (user) {
     return formatDateShort(date);
   }
 
-  // ---------- VIIKKOKOONTI (oikea reuna) ----------
+  // ---------- VIIKKOKOONTI ----------
 
   function renderPanel(weekStart) {
     const sum = weekSummary(data, user.id, weekStart);
 
     // Seuraava vuoro: aina nykyhetkestä eteenpäin, viikosta riippumatta.
+
     const next = nextShift(data, user.id);
     const nextBox = document.getElementById('panel-next');
     if (next) {
@@ -117,7 +128,9 @@ if (user) {
       const nowMin = now.getHours() * 60 + now.getMinutes();
       const [h, m] = next.start.split(':').map(Number);
       const ongoing = next.date === toDateString(now) && h * 60 + m <= nowMin;
+
       // replaceChildren ei suodata tyhjiä arvoja, joten ne poistetaan itse.
+
       nextBox.replaceChildren(...[
         el('h3', {}, ongoing ? 'Käynnissä nyt' : 'Seuraava vuoro'),
         el('p', { class: 'panel-next-when' }, `${dayLabel(next.date)} klo ${formatTime(next.start)}–${formatTime(next.end)}`),
@@ -130,6 +143,7 @@ if (user) {
     }
 
     // Tunnit suhteessa sopimustunteihin.
+
     document.getElementById('panel-hours').textContent = formatHours(sum.minutes);
     document.getElementById('panel-target').textContent = sum.targetMinutes ? `/ ${formatHours(sum.targetMinutes)}` : '';
     const meter = document.getElementById('panel-meter');
@@ -137,7 +151,9 @@ if (user) {
     meter.setAttribute('aria-valuemax', sum.targetMinutes);
     meter.setAttribute('aria-valuenow', sum.minutes);
     meter.classList.toggle('meter--over', sum.minutes > sum.targetMinutes && sum.targetMinutes > 0);
+
     // Leveys asetetaan JavaScriptillä (CSSOM), mikä on sallittu CSP:n alla toisin kuin style-attribuutti.
+
     document.getElementById('panel-meter-fill').style.width = `${Math.round(ratio * 100)}%`;
 
     const diff = sum.minutes - sum.targetMinutes;
@@ -150,6 +166,7 @@ if (user) {
           : `${formatHours(diff)} yli sopimustuntien.`;
 
     // Luvut.
+
     const stats = [
       ['Vuoroja', sum.shiftCount],
       ['Työpäiviä', sum.workDays],
@@ -164,6 +181,7 @@ if (user) {
       )));
 
     // Kohteet.
+
     document.getElementById('panel-sites').replaceChildren(...(sum.sites.length
       ? sum.sites.map((x) => el('li', {},
         el('span', {}, siteOf(x.siteId)?.name ?? ''),
@@ -172,6 +190,7 @@ if (user) {
       : [el('li', { class: 'muted' }, 'Ei käyntejä tällä viikolla.')]));
 
     // Avaimet. Jos avain pitää luovuttaa, merkintä vie suoraan vuoron tietoihin.
+
     const keys = keysHeldBy(data, user.id);
     const handovers = keyHandovers(data, user.id);
     document.getElementById('panel-keys').replaceChildren(...(keys.length
@@ -209,6 +228,10 @@ if (user) {
 
   // ---------- SIJAISUUSPYYNNÖT ----------
 
+  // Pyyntö, johon ollaan vastaamassa "En pääse" (syyvalinta auki).
+
+  let decliningId = null;
+
   function renderRequests() {
     const requests = resolvedShifts(data, new Date(), 14).filter(isMyRequest);
     const section = document.getElementById('requests');
@@ -228,71 +251,88 @@ if (user) {
           el('span', {}, `${site?.name ?? 'Tuntematon kohde'}, ${site?.address ?? ''}`),
           keyText ? el('span', { class: 'muted small' }, keyText) : null,
         ),
-        el('div', { class: 'request-actions' },
-          el('button', { type: 'button', class: 'btn btn-primary btn-small', onclick: () => answer(shift, true) }, 'Hyväksy'),
-          el('button', { type: 'button', class: 'btn btn-ghost btn-small', onclick: () => answer(shift, false) }, 'Kieltäydy'),
-        ),
+        decliningId === shift.id
+          ? declineForm(shift)
+          : el('div', { class: 'request-actions' },
+            el('button', { type: 'button', class: 'btn btn-primary btn-small', onclick: () => answer(shift, true) }, 'Otan vuoron'),
+            el('button', {
+              type: 'button',
+              class: 'btn btn-ghost btn-small',
+              onclick: () => {
+                decliningId = shift.id;
+                renderRequests();
+                document.querySelector('.decline-form input')?.focus();
+              },
+            }, 'En pääse'),
+          ),
       );
     }));
   }
 
-  function answer(shift, accept) {
+  // Kieltäytyminen: syy valitaan (pakollinen), lisätieto on vapaaehtoinen.
+
+  function declineForm(shift) {
+    const error = el('p', { class: 'form-message form-message--error', role: 'alert', hidden: true });
+    return el('form', {
+      class: 'form decline-form',
+      onsubmit: (event) => {
+        event.preventDefault();
+        const fd = new FormData(event.target);
+        if (!fd.get('reason')) {
+          error.textContent = 'Valitse syy.';
+          error.hidden = false;
+          return;
+        }
+        answer(shift, false, { reason: fd.get('reason'), note: fd.get('note') ?? '' });
+      },
+    },
+    el('fieldset', {},
+      el('legend', {}, 'Miksi et pääse?'),
+      el('div', { class: 'choice-group' },
+        Object.entries(DECLINE_REASONS).map(([value, label]) =>
+          el('label', { class: 'choice' },
+            el('input', { type: 'radio', name: 'reason', value }),
+            el('span', {}, label.charAt(0).toUpperCase() + label.slice(1)),
+          )),
+      ),
+    ),
+    el('label', { for: `note-${shift.id}` }, 'Lisätieto (vapaaehtoinen)'),
+    el('textarea', { id: `note-${shift.id}`, name: 'note', rows: 2, maxlength: 300, placeholder: 'Esim. pääsisin klo 18 jälkeen.' }),
+    error,
+    el('div', { class: 'absence-actions' },
+      el('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'Lähetä vastaus'),
+      el('button', { type: 'button', class: 'btn btn-link', onclick: () => { decliningId = null; renderRequests(); } }, 'Peruuta'),
+    ));
+  }
+
+  function answer(shift, accept, decline) {
+
     // Luetaan tuore data, jos esihenkilö on ehtinyt muuttaa pyyntöä toisessa välilehdessä.
+
     data = loadData();
     try {
-      data.shiftOverrides[shift.id] = answerRequest(data.shiftOverrides[shift.id], user.id, accept);
+      data.shiftOverrides[shift.id] = answerRequest(data.shiftOverrides[shift.id], user.id, accept, decline);
     } catch {
       showToast('Pyyntö on jo peruttu tai käsitelty.');
       renderAll();
       return;
     }
+    decliningId = null;
     saveData(data);
     renderAll();
     const site = siteOf(shift.siteId)?.name ?? '';
     showToast(accept
       ? `Kiitos! ${site} ${formatDateShort(shift.date)} lisätty vuoroihisi.`
-      : 'Kieltäytyminen välitetty esihenkilölle.');
+      : 'Vastaus välitetty esihenkilölle.');
   }
 
-  // ---------- VIESTIT (avaimen luovutus) ----------
+  // ---------- VIESTIT ----------
 
   function renderInbox() {
-    const incoming = data.messages
-      .filter((m) => m.toId === user.id && !m.confirmedAt)
-      .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
-    document.getElementById('inbox').hidden = incoming.length === 0;
-
-    document.getElementById('inbox-list').replaceChildren(...incoming.map((m) => {
-      const key = data.keys.find((k) => k.id === m.keyId);
-      const shiftDate = m.shiftId?.split('@')[1];
-      const sent = new Date(m.sentAt);
-      const stillWithSender = key?.holder === m.fromId;
-      return el('li', { class: 'message' },
-        el('p', { class: 'message-meta' },
-          `${nameOf(m.fromId)} · ${sent.getDate()}.${sent.getMonth() + 1}. klo ${sent.getHours()}.${String(sent.getMinutes()).padStart(2, '0')}`),
-        el('p', { class: 'message-subject' },
-          `Avaimen ${key?.code ?? ''} luovutus – ${siteOf(key?.siteId)?.name ?? ''}` +
-          (shiftDate ? `, vuoro ${formatDateShort(shiftDate)}` : '')),
-        el('p', { class: 'message-text' }, m.text),
-        stillWithSender
-          ? el('button', {
-            type: 'button',
-            class: 'btn btn-primary btn-small',
-            onclick: () => {
-              const fresh = loadData();
-              try {
-                Object.assign(fresh, confirmHandover(fresh, m.id, user.id));
-              } catch (error) {
-                showToast(error.message);
-                return;
-              }
-              save(fresh);
-              showToast(`Avain ${key.code} kuitattu vastaanotetuksi.`);
-            },
-          }, 'Kuittaa avain vastaanotetuksi')
-          : el('p', { class: 'muted small' }, 'Avain ei ole enää lähettäjällä.'),
-      );
-    }));
+    const threads = openThreadsFor(data.messages, user.id);
+    document.getElementById('inbox').hidden = threads.length === 0;
+    document.getElementById('inbox-list').replaceChildren(...threads.map((root) =>
+      el('li', { class: 'message' }, messageThread({ data: structuredClone(data), root, user, save }))));
   }
 
   function renderAll() {
@@ -302,7 +342,7 @@ if (user) {
     details.render();
   }
 
-  // ---------- POISSAOLOILMOITUS (napin takana) ----------
+  // ---------- POISSAOLOILMOITUS ----------
 
   const panel = document.getElementById('report-form');
   const toggle = document.getElementById('absence-toggle');
@@ -311,6 +351,7 @@ if (user) {
   const messageEl = document.getElementById('rf-message');
 
   // Vuorot, jotka teen annettuna päivänä (ennen uutta poissaoloa).
+
   const myWorkOn = (date) => resolvedShifts(data, parseDate(date), 1).filter((s) => s.employeeId === user.id);
 
   const picker = createRangePicker(document.getElementById('absence-picker'), {
@@ -327,6 +368,7 @@ if (user) {
   });
 
   // Valinnan yhteenveto: päivät ja kuinka monta vuoroa jää sijaiselle.
+
   function updateSummary(range) {
     messageEl.hidden = true;
     submitBtn.disabled = !range;
@@ -385,6 +427,7 @@ if (user) {
     const affected = resolvedShifts(data, parseDate(range.start), days).filter((s) => s.employeeId === user.id).length;
 
     // Tarkistetaan vielä tuoreesta datasta, ettei väli mene päällekkäin aiemman ilmoituksen kanssa.
+
     data = loadData();
     const overlapping = data.absences.find((a) =>
       a.employeeId === user.id && a.startDate <= range.end && range.start <= a.endDate);
@@ -412,6 +455,7 @@ if (user) {
   });
 
   // Esihenkilön muutokset (esim. sijaisuudet) päivittyvät, jos sivu on auki toisessa välilehdessä.
+
   window.addEventListener('storage', () => {
     data = loadData();
     renderAll();

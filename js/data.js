@@ -1,6 +1,7 @@
-// Kuvitteellinen esimerkkidata. weeklyHours = työntekijän sopimuksen mukaiset viikkotunnit. Kaikki nimet, osoitteet ja koodit on keksitty.
+// Kuvitteellinen esimerkkidata. Kaikki nimet, osoitteet ja koodit on keksitty.
+// weeklyHours = työntekijän sopimuksen mukaiset viikkotunnit.
 // Salasanoja ei tallenneta selväkielisinä, vaan SHA-256-tiivisteinä.
-// Kaikkien demotunnusten salasana on: demo123
+// Kaikkien demotunnusten salasana on demo123.
 
 // Nosta tätä numeroa aina, kun esimerkkidata muuttuu: selaimiin tallennettu vanha data korvataan silloin automaattisesti.
 
@@ -21,6 +22,7 @@ export const sampleData = {
   // Siivouskohteet. accessInfo = kulkutiedot, jotka näytetään siivoojalle vain vuoron aikana.
 
   // comments: merkinnät kohteesta. from = 'tilaaja' (siivouksen tilannut taho) tai 'esihenkilo'.
+
   sites: [
     {
       id: 's1', name: 'Toimisto Kuusi Oy', address: 'Esimerkkikatu 1, Oulu',
@@ -69,7 +71,7 @@ export const sampleData = {
   ],
 
   // Avaimet merkitään koodilla, ei kohteen nimellä. Jos avain katoaa, löytäjä ei tiedä mihin se käy.
-  // holder: 'toimisto', 'kadonnut' tai käyttäjän id
+  // holder: 'toimisto', 'kadonnut' tai käyttäjän id.
 
   keys: [
     { id: 'k1', code: 'A-17', siteId: 's1', holder: 'u3', history: [] },
@@ -78,18 +80,21 @@ export const sampleData = {
     { id: 'k4', code: 'B-11', siteId: 's4', holder: 'toimisto', history: [] },
   ],
 
-  // Toistuvat siivoussopimukset. weekday: 1 = maanantai ... 7 = sunnuntai
+  // Toistuvat siivoussopimukset. weekdays: 1 = maanantai ... 7 = sunnuntai.
 
   contracts: [
     { id: 'c1', siteId: 's1', weekdays: [2, 5], start: '17:00', durationMin: 120, employeeId: 'u3' },
     { id: 'c2', siteId: 's2', weekdays: [1, 3, 5], start: '18:00', durationMin: 90, employeeId: 'u2' },
     { id: 'c3', siteId: 's3', weekdays: [4], start: '09:00', durationMin: 180, employeeId: 'u2' },
     { id: 'c4', siteId: 's4', weekdays: [1, 2, 3, 4, 5], start: '20:00', durationMin: 60, employeeId: 'u4' },
+
     // Uusi asiakas, jolle ei ole vielä nimetty vakiosiivoojaa: näkyy viikkonäkymässä punaisena.
+
     { id: 'c5', siteId: 's3', weekdays: [6], start: '10:00', durationMin: 120, employeeId: null },
   ],
 
   // Kuinka monta kertaa työntekijä on käynyt kohteessa. Tuttu tekijä on paras sijainen.
+
   siteExperience: [
     { employeeId: 'u3', siteId: 's1', visits: 42 },
     { employeeId: 'u4', siteId: 's1', visits: 6 },
@@ -102,15 +107,17 @@ export const sampleData = {
     { employeeId: 'u5', siteId: 's4', visits: 3 },
   ],
 
-  // Poissaolot: { id, employeeId, startDate, endDate, reason: 'sairas' | 'loma' | 'muu', reportedBy, reportedAt }
+  // Poissaolot: { id, employeeId, startDate, endDate, reason: 'sairas' | 'loma' | 'muu', reportedBy, reportedAt }.
+
   absences: [],
 
-  // Yksittäisiin vuoroihin tehdyt poikkeukset, avaimena vuoron tunniste (esim. 'c1@2026-12-01'):
-  // { type: 'substitute', employeeId } = sijainen nimetty
-  // { type: 'postponed' }              = käynti siirretään, asiakkaalle ilmoitetaan
+  // Yksittäisiin vuoroihin tehdyt poikkeukset (sijaisuudet ja siirrot), avaimena vuoron tunniste, esim. 'c1@2026-12-01'.
+  // Rakenne on kuvattu tiedostossa substitutes.js.
+
   shiftOverrides: {},
 
-  // Viestit, esim. avaimen luovutuksesta: { id, type, keyId, shiftId, fromId, toId, text, sentAt, confirmedAt }
+  // Viestit, esim. avaimen luovutuksesta: { id, type, keyId, shiftId, fromId, toId, text, sentAt, confirmedAt }.
+
   messages: [],
 
   accessLog: [],
