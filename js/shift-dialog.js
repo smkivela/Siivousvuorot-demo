@@ -162,7 +162,9 @@ export function createShiftDialog({ getData, save }) {
       }, 'Peru siirto'));
     }
 
-    content.replaceChildren(
+    // replaceChildren ei suodata tyhjiä arvoja (null näkyisi tekstinä), joten ne poistetaan itse.
+
+    content.replaceChildren(...[
       el('header', { class: 'dialog-header' },
         el('div', {},
           el('h2', { id: 'sd-title' }, siteName),
@@ -185,7 +187,7 @@ export function createShiftDialog({ getData, save }) {
             : null,
       ),
       actions.length ? el('footer', { class: 'dialog-footer' }, actions) : null,
-    );
+    ].filter(Boolean));
 
     dialog.showModal();
   }
