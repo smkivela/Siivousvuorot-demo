@@ -5,7 +5,7 @@
 
 // Nosta tätä numeroa aina, kun esimerkkidata muuttuu: selaimiin tallennettu vanha data korvataan silloin automaattisesti.
 
-export const DATA_VERSION = 9;
+export const DATA_VERSION = 10;
 
 const DEMO_PASSWORD_HASH =
   'd3ad9315b7be5dd53b31a273b3b3aba5defe700808305aa16a3062b76658a791';
@@ -21,6 +21,8 @@ export const sampleData = {
 
   // Siivouskohteet. accessInfo = kulkutiedot, jotka näytetään siivoojalle vain vuoron aikana.
 
+  // contact: tilaajan yhteyshenkilö, jolle ilmoitetaan esim. käynnin siirrosta. Sähköpostit ovat example.com-osoitteita.
+
   // comments: merkinnät kohteesta. from = 'tilaaja' (siivouksen tilannut taho) tai 'esihenkilo'.
 
   sites: [
@@ -28,7 +30,7 @@ export const sampleData = {
       id: 's1', name: 'Toimisto Kuusi Oy', address: 'Esimerkkikatu 1, Oulu',
       instructions: 'Sisään takaovesta. Siivouskomero 2. kerroksessa portaiden vieressä. Neuvotteluhuoneen pöydälle ei saa koskea.',
       accessInfo: { doorCode: '4821', alarmCode: '0937' },
-      contact: { name: 'Minna Koski', role: 'Toimistopäällikkö' },
+      contact: { name: 'Minna Koski', role: 'Toimistopäällikkö', phone: '040 000 0101', email: 'minna.koski@example.com' },
       tasks: ['Työpisteiden pinnat', 'Keittiö ja astianpesukoneen tyhjennys', 'WC-tilat', 'Lattioiden imurointi ja moppaus', 'Roskat ja kierrätys'],
       comments: [
         { from: 'tilaaja', author: 'Minna Koski, toimistopäällikkö', date: '2026-11-27', text: 'Neuvotteluhuone 2 on varattu tiistaisin klo 18 asti – siivotkaa se viimeisenä.' },
@@ -39,7 +41,7 @@ export const sampleData = {
       id: 's2', name: 'Hammaslääkäriasema Hymy', address: 'Demotie 5, Oulu',
       instructions: 'Hoitohuoneet siivotaan viimeisenä. Jätteet erilliseen astiaan pihalla.',
       accessInfo: { doorCode: '7710', alarmCode: '5512' },
-      contact: { name: 'Sari Nieminen', role: 'Vastaanoton osastonhoitaja' },
+      contact: { name: 'Sari Nieminen', role: 'Vastaanoton osastonhoitaja', phone: '040 000 0202', email: 'sari.nieminen@example.com' },
       tasks: ['Odotustila ja vastaanottotiski', 'Hoitohuoneiden lattiat (ei hoitotasoja)', 'WC-tilat', 'Henkilökunnan taukotila'],
       comments: [
         { from: 'tilaaja', author: 'Sari Nieminen, osastonhoitaja', date: '2026-11-26', text: 'Hoitohuone 3 on remontissa 7.12. asti, sitä ei siivota.' },
@@ -50,7 +52,7 @@ export const sampleData = {
       id: 's3', name: 'Asunto Oy Pihlaja, porraskäytävät', address: 'Kuvitekuja 3, Oulu',
       instructions: 'A- ja B-rappu. Pesuhuone kellarissa.',
       accessInfo: { doorCode: '3366', alarmCode: null },
-      contact: { name: 'Isännöitsijä Kari Laine', role: 'Isännöinti' },
+      contact: { name: 'Kari Laine', role: 'Isännöitsijä', phone: '040 000 0303', email: 'kari.laine@example.com' },
       tasks: ['Porraskäytävien lattiat', 'Kaiteet ja ovenkahvat', 'Ulko-ovien matot', 'Kellarin pesuhuone'],
       comments: [
         { from: 'tilaaja', author: 'Kari Laine, isännöitsijä', date: '2026-11-28', text: 'B-rapun ulko-oven matto on vaihdettu uuteen. Sen saa imuroida, mutta ei pestä.' },
@@ -61,7 +63,7 @@ export const sampleData = {
       id: 's4', name: 'Kahvila Kaneli', address: 'Testikatu 12, Oulu',
       instructions: 'Siivous sulkemisen jälkeen. Kahvikoneeseen ei kosketa.',
       accessInfo: { doorCode: '9054', alarmCode: '2208' },
-      contact: { name: 'Laura Mäki', role: 'Yrittäjä' },
+      contact: { name: 'Laura Mäki', role: 'Yrittäjä', phone: '040 000 0404', email: 'laura.maki@example.com' },
       tasks: ['Asiakastilan pöydät ja tuolit', 'Lattiat', 'Asiakas-WC', 'Roskat ja biojäte'],
       comments: [
         { from: 'tilaaja', author: 'Laura Mäki, yrittäjä', date: '2026-11-29', text: 'Kahvila on kiinni 23.–26.12., ei siivousta silloin.' },

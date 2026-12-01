@@ -659,6 +659,12 @@ code {
   background: var(--color-warning);
 }
 
+/* Vahvistusta odottavat: oranssi, erotuksena punaisesta "ilman tekijää" -laskurista. */
+
+.tab-count--pending {
+  background: var(--color-pending);
+}
+
 .tab-count[hidden] {
   display: none;
 }
@@ -705,9 +711,10 @@ code {
   display: none;
 }
 
-/* Poissaolonäkymässä samat vuorot ovat jo listana, joten ilmoituspalkkia ei tarvita. */
+/* Välilehdellä, jolla samat vuorot ovat jo listana, vastaavaa ilmoituspalkkia ei tarvita. */
 
-body[data-view="poissaolot"] .alert {
+body[data-view="poissaolot"] #open-alert,
+body[data-view="pyynnot"] #pending-alert {
   display: none;
 }
 
@@ -728,6 +735,26 @@ body[data-view="poissaolot"] .alert {
   color: #fff;
   font-weight: 800;
   flex-shrink: 0;
+}
+
+/* Kaksi palkkia peräkkäin: tiiviimpi väli niiden välissä. */
+
+.alert:has(+ .alert:not([hidden])) {
+  margin-bottom: 0.6rem;
+}
+
+.alert--pending {
+  background: var(--color-pending-bg);
+  border-color: #f5d9b0;
+}
+
+.alert--pending p {
+  color: var(--color-pending);
+  font-weight: 500;
+}
+
+.alert--pending .alert-icon {
+  background: var(--color-pending);
 }
 
 .toast {
@@ -1550,6 +1577,251 @@ body[data-view="poissaolot"] .alert {
   color: var(--color-postponed);
 }
 
+.status-box--ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+}
+
+/* Vuoron tiedot esihenkilön ikkunassa. */
+
+.fact-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 1.25rem;
+  margin: 0 0 0.75rem;
+}
+
+.fact-list dt {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.fact-list dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.fact-text {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+}
+
+.fact-more,
+.change-doer {
+  border-top: 1px solid var(--color-border-soft);
+  padding: 0.6rem 0;
+}
+
+.fact-more summary,
+.change-doer summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.fact-more .task-list,
+.fact-more .comment-list {
+  margin-top: 0.6rem;
+}
+
+.fact-more .comment-meta {
+  margin: 0 0 0.2rem;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.fact-more .comment-text {
+  margin: 0;
+}
+
+.change-doer {
+  margin-top: 0.5rem;
+}
+
+.change-doer[open] summary {
+  margin-bottom: -0.5rem;
+}
+
+@media (max-width: 560px) {
+  .fact-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Lähetetyt pyynnöt tilan alla: kenelle ja milloin, peruttavissa. */
+
+.request-status {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid #f5d9b0;
+  border-radius: var(--radius-sm);
+  background: var(--color-pending-bg);
+}
+
+.request-status:focus {
+  outline: 2px solid var(--color-pending);
+}
+
+.dialog .request-status h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+  color: var(--color-pending);
+}
+
+.request-status ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.request-status li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.request-status .btn {
+  margin: 0 0 0 auto;
+  padding: 0.2rem 0.4rem;
+}
+
+.request-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 2px dashed var(--color-pending);
+}
+
+.candidate-sent {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.candidate-sent .btn {
+  margin: 0;
+}
+
+#sd-title:focus {
+  outline: none;
+}
+
+/* Kieltäytyneen työntekijän viesti esihenkilön listoissa. */
+
+.decline-notes {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.decline-notes li {
+  font-size: 0.85rem;
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--color-pending);
+  background: var(--color-pending-bg);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+/* Pyyntö kaikille vapaille tekijöille kerralla. */
+
+.send-all {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  margin-bottom: 0.85rem;
+}
+
+.send-all p {
+  margin: 0;
+}
+
+/* Siirretyn käynnin ilmoitus asiakkaalle. */
+
+.customer-notice {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.customer-notice h3 {
+  margin-bottom: 0.2rem;
+}
+
+.contact-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.contact-card > div:first-child {
+  display: grid;
+}
+
+.contact-actions,
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.contact-actions .btn,
+.notice-actions .btn {
+  margin-top: 0;
+  text-decoration: none;
+}
+
+.proposal-picker {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border: none;
+}
+
+.proposal-picker legend {
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.proposal-picker ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.proposal-picker label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.customer-notice textarea {
+  font-size: 0.9rem;
+}
+
+.form .notice-channel {
+  width: auto;
+  padding: 0.35rem 0.6rem;
+}
+
+.proposal-picker label {
+  margin-top: 0;
+}
+
 .status-box--warning {
   background: var(--color-warning-bg);
   color: var(--color-warning);
@@ -1777,6 +2049,16 @@ body[data-view="poissaolot"] .alert {
   background: var(--color-surface);
   border-radius: var(--radius);
   border: 1px solid var(--color-border-soft);
+}
+
+.request-race {
+  justify-self: start;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-pending);
+  background: var(--color-pending-bg);
+  padding: 0.1em 0.5em;
+  border-radius: var(--radius-sm);
 }
 
 .request-info {

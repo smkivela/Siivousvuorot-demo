@@ -15,7 +15,7 @@ import {
   showToast,
   WEEKDAY_SHORT,
 } from './dom.js';
-import { ABSENCE_REASONS, keyStatus, resolveShift, resolvedShifts, suggestForContract } from './substitutes.js';
+import { ABSENCE_REASONS, describeDecline, keyStatus, resolveShift, resolvedShifts, suggestForContract } from './substitutes.js';
 import { createShiftDialog } from './shift-dialog.js';
 import { createWeekView } from './week-view.js';
 import { createContractEditor } from './contract-edit.js';
@@ -47,7 +47,7 @@ if (user) {
     renderAll();
   }
 
-  const shiftDialog = createShiftDialog({ getData: () => structuredClone(data), save });
+  const shiftDialog = createShiftDialog({ getData: () => structuredClone(data), save, user });
   const contractEditor = createContractEditor({ getData: () => structuredClone(data), save, user });
 
   // ---------- VÄLILEHDET ----------
@@ -62,7 +62,7 @@ if (user) {
     const target = views.some((v) => v.id === id) ? id : 'viikko';
     views.forEach((v) => { v.hidden = v.id !== target; });
 
-    // Poissaolonäkymässä sama lista on jo näkyvissä, joten ilmoituspalkkia ei tarvita.
+    // Välilehti talletetaan sivulle, jotta CSS voi piilottaa ilmoituspalkin, jonka lista jo näkyy.
 
     document.body.dataset.view = target;
     tabs.forEach((t) => {
@@ -81,16 +81,12 @@ if (user) {
   function shiftLabel(shift) {
     switch (shift.status) {
       case 'substituted': return `Sijainen: ${employeeName(shift.employeeId)}`;
-      case 'pending': return `Odottaa vahvistusta: ${employeeName(shift.pendingEmployeeId)}`;
-      case 'postponed': return 'Siirretään – ilmoita asiakkaalle';
+      case 'pending': return `Odottaa vahvistusta: ${shift.pendingEmployeeIds.map(employeeName).join(', ')}`;
+      case 'postponed': return shift.notice ? 'Siirretään – asiakkaalle ilmoitettu' : 'Siirretään – ilmoita asiakkaalle';
       case 'uncovered': {
-        const base = shift.absentEmployeeId
+        return shift.absentEmployeeId
           ? `Ei tekijää (${employeeName(shift.absentEmployeeId)} ${ABSENCE_REASONS[shift.absence?.reason] ?? 'poissa'})`
           : 'Ei tekijää';
-        const declined = shift.declinedBy?.length
-          ? ` · ${shift.declinedBy.map(employeeName).join(', ')} ${shift.declinedBy.length === 1 ? 'kieltäytyi' : 'kieltäytyivät'}`
-          : '';
-        return base + declined;
       }
       default: return employeeName(shift.employeeId);
     }
@@ -111,11 +107,8 @@ if (user) {
       el('span', { class: 'shift-employee' }, shiftLabel(shift)),
     ];
 
-    // Kunnossa oleva vuoro on pelkkä tieto, muut avaavat sijaisikkunan.
+    // Jokainen vuoro avautuu: kunnossa olevasta näkee tiedot, muista myös sijaisehdotukset.
 
-    if (shift.status === 'ok') {
-      return el('li', { class: `shift ${STATUS_CLASS.ok}` }, body);
-    }
     return el('li', {},
       el('button', {
         type: 'button',
@@ -377,29 +370,81 @@ if (user) {
     return resolvedShifts(data, new Date(), LOOKAHEAD_DAYS);
   }
 
-  // Ilmoituspalkki ja välilehden laskuri.
+  // Välilehden laskuri: numero ja ruudunlukijalle selite, mitä numero tarkoittaa.
+
+  function setCount(id, count, label) {
+    const badge = document.getElementById(id);
+    badge.hidden = count === 0;
+    badge.replaceChildren(String(count), el('span', { class: 'visually-hidden' }, ` ${label}`));
+    badge.title = `${count} ${label}`;
+  }
+
+  // Ilmoituspalkit ja välilehden laskurit. Ilman tekijää olevat (punainen, vaatii toimia)
+  // ja vahvistusta odottavat (oranssi, odotetaan työntekijän vastausta) erotellaan.
 
   function renderOpenAlert() {
     const upcoming = upcomingShifts();
     const open = upcoming.filter((s) => s.status === 'uncovered');
-    const pending = upcoming.filter((s) => s.status === 'pending').length;
-    const alert = document.getElementById('open-alert');
-    const count = document.getElementById('open-count');
+    const pending = upcoming.filter((s) => s.status === 'pending');
 
-    alert.hidden = open.length === 0;
-    count.hidden = open.length === 0;
-    count.textContent = open.length;
+    setCount('open-count', open.length, 'ilman tekijää');
+    setCount('pending-count', pending.length, 'odottaa vahvistusta');
+
+    document.getElementById('open-alert').hidden = open.length === 0;
     document.getElementById('open-alert-text').textContent =
-      `${open.length} ${open.length === 1 ? 'vuoro' : 'vuoroa'} ilman tekijää seuraavan kahden viikon aikana.` +
-      (pending ? ` ${pending} sijaisuuspyyntö${pending === 1 ? '' : 'ä'} odottaa vastausta.` : '');
+      `${open.length} ${open.length === 1 ? 'vuoro' : 'vuoroa'} ilman tekijää seuraavan kahden viikon aikana.`;
+
+    // Odottavat pyynnöt nimetään, jotta tilanteen näkee yhdellä vilkaisulla.
+
+    const MAX_LISTED = 3;
+    const listed = pending.slice(0, MAX_LISTED).map((s) =>
+      `${siteName(s.siteId)} ${formatDateShort(s.date)} (${s.pendingEmployeeIds.length === 1 ? employeeName(s.pendingEmployeeIds[0]) : `${s.pendingEmployeeIds.length} pyydetty`})`);
+    const more = pending.length > MAX_LISTED ? ` ja ${pending.length - MAX_LISTED} muuta` : '';
+    document.getElementById('pending-alert').hidden = pending.length === 0;
+    document.getElementById('pending-alert-text').textContent =
+      `${pending.length} ${pending.length === 1 ? 'sijaisuuspyyntö odottaa' : 'sijaisuuspyyntöä odottaa'} vahvistusta: ${listed.join(', ')}${more}.`;
   }
 
+  // Vaatiiko vuoro esihenkilöltä toimia nyt: sijaisen etsiminen tai asiakkaan tavoittaminen.
+
+  const needsAction = (shift) => shift.status === 'uncovered' || (shift.status === 'postponed' && !shift.notice);
+
+  // Milloin pyyntö lähti.
+
+  function requestInfo(shift) {
+    const sent = data.shiftOverrides?.[shift.id]?.requestedAt;
+    return sent ? `Lähetetty ${formatStamp(sent)}` : '';
+  }
+
+  // Kieltäytymisten viestit. Ilman viestiä kieltäytyminen ei näy: syytä ei tarvitse kertoa.
+
+  function declineNotes(shift) {
+    const withNote = (shift.declines ?? []).filter((d) => describeDecline(d));
+    if (!withNote.length) return null;
+    return el('ul', { class: 'decline-notes', 'aria-label': 'Viestit pyynnön saaneilta' }, withNote.map((d) =>
+      el('li', {}, el('strong', {}, `${employeeName(d.employeeId)} ei pääse: `), describeDecline(d))));
+  }
+
+  function actionLabel(shift) {
+    if (shift.status === 'uncovered') return 'Etsi sijainen';
+    if (shift.status === 'postponed' && !shift.notice) return 'Ilmoita asiakkaalle';
+    return 'Avaa';
+  }
+
+  // Vuorolista: Poissaolot-välilehdellä hoidettavat (ilman tekijää, siirretyt),
+  // Pyynnöt-välilehdellä vahvistusta odottavat.
+
   function renderOpenShifts() {
-    const list = document.getElementById('open-shifts');
-    const shifts = upcomingShifts().filter((s) => ['uncovered', 'pending', 'postponed'].includes(s.status));
+    renderShiftList('open-shifts', ['uncovered', 'postponed'], '✓ Kaikilla vuoroilla on tekijä tai pyyntö lähetetty.');
+    renderShiftList('pending-shifts', ['pending'], 'Ei vastausta odottavia pyyntöjä.');
+  }
+
+  function renderShiftList(listId, statuses, emptyText) {
+    const list = document.getElementById(listId);
+    const shifts = upcomingShifts().filter((s) => statuses.includes(s.status));
 
     if (shifts.length === 0) {
-      list.replaceChildren(el('li', { class: 'empty-state' }, '✓ Kaikilla vuoroilla on tekijä.'));
+      list.replaceChildren(el('li', { class: 'empty-state' }, emptyText));
       return;
     }
 
@@ -414,13 +459,15 @@ if (user) {
           el('strong', {}, siteName(shift.siteId)),
           el('span', { class: 'muted small' }, shiftLabel(shift)),
           key?.holderAbsent ? el('span', { class: 'key-flag' }, `Avain ${key.key.code} poissaolevalla`) : null,
+          shift.status === 'pending' ? el('span', { class: 'muted small' }, requestInfo(shift)) : null,
+          declineNotes(shift),
         ),
         el('button', {
           type: 'button',
-          class: `btn ${shift.status === 'uncovered' ? 'btn-primary' : 'btn-ghost'} btn-small`,
+          class: `btn ${needsAction(shift) ? 'btn-primary' : 'btn-ghost'} btn-small`,
           'aria-haspopup': 'dialog',
           onclick: () => shiftDialog.open(shift),
-        }, shift.status === 'uncovered' ? 'Etsi sijainen' : 'Avaa'),
+        }, actionLabel(shift)),
       );
     }));
   }

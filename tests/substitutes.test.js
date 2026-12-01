@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { answerRequest, findAbsence, resolveShift, suggestSubstitutes, keyStatus } from '../js/substitutes.js';
+import {
+  addRequests, answerRequest, describeDecline, removeRequest, findAbsence, isRequestedFrom, resolveShift, suggestNewTimes, suggestSubstitutes, keyStatus,
+} from '../js/substitutes.js';
 import { generateShifts, parseDate } from '../js/schedule.js';
 import { sampleData } from '../js/data.js';
 
@@ -53,7 +55,7 @@ test('sijaisuuspyyntö odottaa työntekijän vahvistusta', () => {
   const data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: { type: 'substitute', employeeId: 'u4', accepted: false } } });
   const shift = officeShift(data, TUESDAY);
   assert.equal(shift.status, 'pending');
-  assert.equal(shift.pendingEmployeeId, 'u4');
+  assert.deepEqual(shift.pendingEmployeeIds, ['u4']);
   assert.equal(shift.employeeId, null, 'vuoro ei ole vielä katettu');
 });
 
@@ -155,8 +157,7 @@ test('työntekijä hyväksyy pyynnön: vuoro katettu', () => {
 
 test('työntekijä kieltäytyy: vuoro aukeaa, eikä häntä ehdoteta uudelleen', () => {
   const request = { type: 'substitute', employeeId: 'u4', accepted: false };
-  assert.throws(() => answerRequest(request, 'u4', false), 'syy on pakollinen');
-  const answered = answerRequest(request, 'u4', false, { reason: 'tunnit', note: 'Pääsisin klo 18 jälkeen.' });
+  const answered = answerRequest(request, 'u4', false, { note: 'Pääsisin klo 18 jälkeen.' });
   const data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: answered } });
   const shift = officeShift(data, TUESDAY);
   assert.equal(shift.status, 'uncovered');
@@ -164,11 +165,97 @@ test('työntekijä kieltäytyy: vuoro aukeaa, eikä häntä ehdoteta uudelleen',
 
   const { available, unavailable } = suggestSubstitutes(shift, data);
   assert.ok(!names(available).includes('heta'));
-  assert.equal(unavailable.find((u) => u.employee.username === 'heta').reason, 'kieltäytyi: tunnit täynnä – "Pääsisin klo 18 jälkeen."');
+  assert.equal(unavailable.find((u) => u.employee.username === 'heta').reason, 'kieltäytyi: "Pääsisin klo 18 jälkeen."');
+});
+
+test('kieltäytymistä ei tarvitse perustella', () => {
+  const answered = answerRequest({ type: 'substitute', employeeId: 'u4', accepted: false }, 'u4', false);
+  assert.equal(answered.type, 'open');
+  assert.equal(describeDecline(answered.declines[0]), '', 'ilman viestiä ei näytettävää');
+  const data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: answered } });
+  const { unavailable } = suggestSubstitutes(officeShift(data, TUESDAY), data);
+  assert.equal(unavailable.find((u) => u.employee.username === 'heta').reason, 'kieltäytyi');
 });
 
 test('vain pyynnön saanut voi vastata siihen', () => {
   const request = { type: 'substitute', employeeId: 'u4', accepted: false };
   assert.throws(() => answerRequest(request, 'u5', true));
   assert.throws(() => answerRequest({ ...request, accepted: true }, 'u4', true), 'jo hyväksyttyyn ei voi vastata');
+});
+
+// ---------- PYYNTÖ USEALLE ----------
+
+const declineAs = (override, id) => answerRequest(override, id, false);
+
+test('pyyntö usealle: kaikki näkevät pyynnön, ja nopein hyväksyjä saa vuoron', () => {
+  const request = addRequests(null, ['u4', 'u5', 'u2']);
+  let data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: request } });
+  const shift = officeShift(data, TUESDAY);
+  assert.equal(shift.status, 'pending');
+  assert.ok(['u4', 'u5', 'u2'].every((id) => isRequestedFrom(shift, id)));
+
+  const accepted = answerRequest(request, 'u5', true);
+  data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: accepted } });
+  const taken = officeShift(data, TUESDAY);
+  assert.equal(taken.status, 'substituted');
+  assert.equal(taken.employeeId, 'u5');
+  assert.ok(!isRequestedFrom(taken, 'u4'), 'muiden pyynnöt raukeavat');
+  assert.throws(() => answerRequest(accepted, 'u4', true), 'myöhästynyt hyväksyntä ei mene läpi');
+});
+
+test('pyyntö usealle: kieltäytyminen poistaa vain kieltäytyjän, viimeinen kieltäytyminen avaa vuoron', () => {
+  let override = addRequests(null, ['u4', 'u5']);
+  override = declineAs(override, 'u4');
+  let data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: override } });
+  assert.deepEqual(officeShift(data, TUESDAY).pendingEmployeeIds, ['u5']);
+  assert.throws(() => answerRequest(override, 'u4', true), 'kieltäytynyt ei voi enää hyväksyä');
+
+  override = declineAs(override, 'u5');
+  assert.equal(override.type, 'open');
+  data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: override } });
+  const shift = officeShift(data, TUESDAY);
+  assert.equal(shift.status, 'uncovered');
+  assert.deepEqual(shift.declinedBy, ['u4', 'u5']);
+});
+
+test('lisäpyyntö säilyttää odottavat pyynnöt ja kieltäytymiset', () => {
+  const first = declineAs(addRequests(null, ['u4', 'u5']), 'u4');
+  const more = addRequests(first, ['u2']);
+  assert.deepEqual(more.employeeIds, ['u4', 'u5', 'u2']);
+  assert.equal(more.declines.length, 1);
+  const data = freshData({ absences: [raimoSick()], shiftOverrides: { [`c1@${TUESDAY}`]: more } });
+  assert.deepEqual(officeShift(data, TUESDAY).pendingEmployeeIds, ['u5', 'u2']);
+});
+
+test('yksittäisen pyynnön peruminen: muut jäävät odottamaan, viimeisen jälkeen vuoro palaa', () => {
+  const sent = addRequests(null, ['u4', 'u5'], [], new Date('2026-12-01T10:00:00'));
+  assert.ok(sent.sentAt.u4 && sent.sentAt.u5, 'lähetysaika tallentuu jokaiselle');
+
+  const one = removeRequest(sent, 'u4');
+  assert.deepEqual(one.employeeIds, ['u5']);
+  assert.equal(one.sentAt.u4, undefined);
+  assert.throws(() => answerRequest(one, 'u4', true), 'peruttuun pyyntöön ei voi enää vastata');
+
+  assert.equal(removeRequest(one, 'u5'), null, 'ilman kieltäytymisiä vuoro palaa ennalleen');
+
+  const withDecline = declineAs(addRequests(null, ['u4', 'u5']), 'u4');
+  assert.deepEqual(removeRequest(withDecline, 'u5').type, 'open', 'kieltäytymiset säilyvät');
+});
+
+// ---------- SIIRRETYN KÄYNNIN UUSI AIKA ----------
+
+test('siirretylle käynnille ehdotetaan aikoja päiville, joille asiakkaalla ei ole käyntiä', () => {
+  const data = freshData({ absences: [raimoSick()] });
+  const proposals = suggestNewTimes(officeShift(data, TUESDAY), data);
+  assert.equal(proposals.length, 3);
+
+  // Toimisto Kuusella on käynti ti ja pe, sunnuntaisin ei siivota.
+
+  for (const p of proposals) {
+    const weekday = new Date(`${p.date}T12:00`).getDay();
+    assert.ok(![0, 2, 5].includes(weekday), `${p.date} ei saa olla su, ti tai pe`);
+    assert.ok(p.date > TUESDAY);
+    assert.equal(p.start, '17:00');
+  }
+  assert.ok(proposals.every((p) => p.employee.id !== 'u3' || p.date > FRIDAY), 'sairas Raimo ei ole tekijä sairauslomallaan');
 });

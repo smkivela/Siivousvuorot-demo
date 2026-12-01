@@ -68,6 +68,8 @@ export function createContractEditor({ getData, save, user }) {
     const alarmInput = input('ed-alarm', site.accessInfo?.alarmCode, { maxlength: 12 });
     const contactNameInput = input('ed-contact-name', site.contact?.name, { maxlength: 60 });
     const contactRoleInput = input('ed-contact-role', site.contact?.role, { maxlength: 60 });
+    const contactPhoneInput = input('ed-contact-phone', site.contact?.phone, { type: 'tel', maxlength: 30 });
+    const contactEmailInput = input('ed-contact-email', site.contact?.email, { type: 'email', maxlength: 80 });
     const tasksInput = textarea('ed-tasks', (site.tasks ?? []).join('\n'), { rows: 4 });
 
     // ---------- MERKINNÄT ----------
@@ -139,6 +141,8 @@ export function createContractEditor({ getData, save, user }) {
           instructions: instructionsInput.value,
           contactName: contactNameInput.value,
           contactRole: contactRoleInput.value,
+          contactPhone: contactPhoneInput.value,
+          contactEmail: contactEmailInput.value,
           tasksText: tasksInput.value,
           doorCode: doorInput.value,
           alarmCode: alarmInput.value,
@@ -206,6 +210,10 @@ export function createContractEditor({ getData, save, user }) {
         el('div', { class: 'form-row' },
           el('div', {}, field('Yhteyshenkilö', contactNameInput)),
           el('div', {}, field('Rooli', contactRoleInput)),
+        ),
+        el('div', { class: 'form-row' },
+          el('div', {}, field('Puhelin', contactPhoneInput)),
+          el('div', {}, field('Sähköposti', contactEmailInput)),
         ),
         field('Tehtävät (yksi per rivi)', tasksInput),
       ),

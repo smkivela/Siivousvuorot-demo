@@ -2,7 +2,7 @@ import { requireRole, logout } from './auth.js';
 import { loadData, saveData } from './storage.js';
 import { addDays, generateWeekShifts, parseDate, toDateString } from './schedule.js';
 import { el, fillTopbar, formatDateShort, formatTime, showToast } from './dom.js';
-import { answerRequest, DECLINE_REASONS, findAbsence, keyStatus, resolveShift, resolvedShifts } from './substitutes.js';
+import { answerRequest, findAbsence, isRequestedFrom, keyStatus, resolveShift, resolvedShifts } from './substitutes.js';
 import { createWeekView } from './week-view.js';
 import { createRangePicker, rangeLength } from './date-picker.js';
 import { keysHeldBy, nextShift, weekSummary } from './summary.js';
@@ -60,7 +60,7 @@ if (user) {
       .filter((s) => s.employeeId === user.id || s.originalEmployeeId === user.id || isMyRequest(s));
   }
 
-  const isMyRequest = (s) => s.status === 'pending' && s.pendingEmployeeId === user.id;
+  const isMyRequest = (s) => isRequestedFrom(s, user.id);
 
   // Tila siivoojan näkökulmasta: teenkö vuoron itse, sijaisena vai olenko poissa.
 
@@ -250,6 +250,12 @@ if (user) {
           el('strong', {}, `${formatDateShort(shift.date)} klo ${formatTime(shift.start)}–${formatTime(shift.end)}`),
           el('span', {}, `${site?.name ?? 'Tuntematon kohde'}, ${site?.address ?? ''}`),
           keyText ? el('span', { class: 'muted small' }, keyText) : null,
+
+          // Kun pyyntö on lähetetty usealle, nopein vastaaja saa vuoron.
+
+          shift.pendingEmployeeIds.length > 1
+            ? el('span', { class: 'request-race' }, `Pyyntö lähetetty ${shift.pendingEmployeeIds.length} tekijälle – nopein saa vuoron`)
+            : null,
         ),
         decliningId === shift.id
           ? declineForm(shift)
@@ -261,7 +267,7 @@ if (user) {
               onclick: () => {
                 decliningId = shift.id;
                 renderRequests();
-                document.querySelector('.decline-form input')?.focus();
+                document.querySelector('.decline-form textarea')?.focus();
               },
             }, 'En pääse'),
           ),
@@ -269,38 +275,22 @@ if (user) {
     }));
   }
 
-  // Kieltäytyminen: syy valitaan (pakollinen), lisätieto on vapaaehtoinen.
+  // Kieltäytyminen: syytä ei tarvitse kertoa, sillä sijaisuus on vapaaehtoista lisätyötä.
+  // Vapaaehtoinen viesti välittyy esihenkilölle, esim. jos pääsisi toiseen aikaan.
 
   function declineForm(shift) {
-    const error = el('p', { class: 'form-message form-message--error', role: 'alert', hidden: true });
     return el('form', {
       class: 'form decline-form',
       onsubmit: (event) => {
         event.preventDefault();
-        const fd = new FormData(event.target);
-        if (!fd.get('reason')) {
-          error.textContent = 'Valitse syy.';
-          error.hidden = false;
-          return;
-        }
-        answer(shift, false, { reason: fd.get('reason'), note: fd.get('note') ?? '' });
+        answer(shift, false, { note: new FormData(event.target).get('note') ?? '' });
       },
     },
-    el('fieldset', {},
-      el('legend', {}, 'Miksi et pääse?'),
-      el('div', { class: 'choice-group' },
-        Object.entries(DECLINE_REASONS).map(([value, label]) =>
-          el('label', { class: 'choice' },
-            el('input', { type: 'radio', name: 'reason', value }),
-            el('span', {}, label.charAt(0).toUpperCase() + label.slice(1)),
-          )),
-      ),
-    ),
-    el('label', { for: `note-${shift.id}` }, 'Lisätieto (vapaaehtoinen)'),
+    el('label', { for: `note-${shift.id}` }, 'Viesti esihenkilölle (vapaaehtoinen)'),
     el('textarea', { id: `note-${shift.id}`, name: 'note', rows: 2, maxlength: 300, placeholder: 'Esim. pääsisin klo 18 jälkeen.' }),
-    error,
+    el('p', { class: 'muted small' }, 'Syytä ei tarvitse kertoa.'),
     el('div', { class: 'absence-actions' },
-      el('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'Lähetä vastaus'),
+      el('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'En pääse – lähetä vastaus'),
       el('button', { type: 'button', class: 'btn btn-link', onclick: () => { decliningId = null; renderRequests(); } }, 'Peruuta'),
     ));
   }
@@ -313,7 +303,8 @@ if (user) {
     try {
       data.shiftOverrides[shift.id] = answerRequest(data.shiftOverrides[shift.id], user.id, accept, decline);
     } catch {
-      showToast('Pyyntö on jo peruttu tai käsitelty.');
+      const taken = data.shiftOverrides[shift.id]?.accepted;
+      showToast(taken ? 'Harmi, joku ehti ottaa vuoron ensin.' : 'Pyyntö on jo peruttu tai käsitelty.');
       renderAll();
       return;
     }

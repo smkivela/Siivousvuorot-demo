@@ -7,7 +7,7 @@
 //
 // Tiedosto ei käytä selainta, joten sitä voi testata suoraan Nodella.
 
-import { addMinutes, findConflicts, generateShifts, parseDate, toMinutes } from './schedule.js';
+import { addDays, addMinutes, findConflicts, generateShifts, isoWeekday, parseDate, toDateString, toMinutes } from './schedule.js';
 
 // Siirtymä kohteesta toiseen vie aikaa. Tätä lyhyempi väli on "tiukka".
 
@@ -17,7 +17,8 @@ const MIN_TRANSFER_MIN = 30;
 
 const MAX_DAY_MIN = 8 * 60;
 
-// Kieltäytymisen syyt. Valinta on pakollinen, lisätieto vapaaehtoinen.
+// Kieltäytymisen syyt vanhoissa tiedoissa. Syytä ei enää kysytä: sijaisuus on vapaaehtoista
+// lisätyötä, eikä kieltäytymistä tarvitse perustella. Vapaaehtoinen viesti riittää.
 
 export const DECLINE_REASONS = {
   muu_tyo: 'muu työ samaan aikaan',
@@ -40,17 +41,20 @@ export function findAbsence(absences, employeeId, date) {
 
 // Vuoron tila poissaolojen ja poikkeusten jälkeen:
 //   ok          – tekijä on paikalla
-//   pending     – sijaisuuspyyntö lähetetty, odottaa työntekijän vahvistusta
+//   pending     – sijaisuuspyyntö lähetetty yhdelle tai useammalle, odottaa vahvistusta
 //   substituted – sijainen on hyväksynyt ja hoitaa vuoron
 //   uncovered   – ei tekijää (vakiosiivooja puuttuu tai on poissa, tai sijainen kieltäytyi)
 //   postponed   – käynti siirretään, asiakkaalle ilmoitetaan
 //
 // Poikkeus (data.shiftOverrides[vuoron tunniste]):
-//   { type: 'substitute', employeeId, accepted, declines } – sijaisuuspyyntö tai hyväksytty sijaisuus
+//   { type: 'substitute', employeeIds, accepted: false, declines } – pyyntö usealle; nopein hyväksyjä saa vuoron
+//   { type: 'substitute', employeeId, accepted: true, declines }   – hyväksytty sijaisuus
 //   { type: 'open', declines }                             – pyyntö hylätty tai peruttu, vuoro auki
-//   { type: 'postponed', declines }                        – käynti siirretään
+//   { type: 'postponed', declines, notice }                – käynti siirretään
+//     notice = asiakkaalle ilmoitettu: { at, by, channel, text, proposals: [{ date, start, end, employeeId }] }
 // declines = kieltäytymiset tästä vuorosta: [{ employeeId, reason, note, at }].
-// Ratkaistussa vuorossa declinedBy on lista kieltäytyneiden tunnisteista.
+// Ratkaistussa vuorossa declinedBy on lista kieltäytyneiden tunnisteista ja odottavassa
+// vuorossa pendingEmployeeIds niistä, joilta vastausta vielä odotetaan.
 
 export function resolveShift(shift, data) {
   const override = data.shiftOverrides?.[shift.id];
@@ -58,19 +62,26 @@ export function resolveShift(shift, data) {
   const base = { ...shift, originalEmployeeId: shift.employeeId, declines, declinedBy: declines.map((d) => d.employeeId) };
 
   if (override?.type === 'postponed') {
-    return { ...base, employeeId: null, status: 'postponed' };
+    return { ...base, employeeId: null, status: 'postponed', notice: override.notice ?? null };
   }
 
-  if (override?.type === 'substitute') {
+  if (override?.type === 'substitute' && !override.accepted) {
+
+    // Odotetaan vastausta niiltä, jotka eivät ole kieltäytyneet eivätkä ole poissa.
+    // Jos ketään ei ole jäljellä, vuoro ratkaistaan kuin pyyntöä ei olisi.
+
+    const waiting = requestedIds(override).filter((id) =>
+      !base.declinedBy.includes(id) && !findAbsence(data.absences, id, shift.date));
+    if (waiting.length) {
+      return { ...base, employeeId: null, status: 'pending', pendingEmployeeIds: waiting };
+    }
+  } else if (override?.type === 'substitute') {
     const absence = findAbsence(data.absences, override.employeeId, shift.date);
     if (absence) {
 
       // Sijainenkin on poissa: vuoro on taas auki.
 
       return { ...base, employeeId: null, status: 'uncovered', absentEmployeeId: override.employeeId, absence };
-    }
-    if (!override.accepted) {
-      return { ...base, employeeId: null, status: 'pending', pendingEmployeeId: override.employeeId };
     }
     return { ...base, employeeId: override.employeeId, status: 'substituted' };
   }
@@ -87,28 +98,81 @@ export function resolveShift(shift, data) {
   return { ...base, status: 'ok' };
 }
 
-// Työntekijä vastaa sijaisuuspyyntöön. Kieltäytyessä syy on pakollinen.
+// Keiltä pyyntö on lähetetty. (Vanhassa muodossa pyyntö oli aina yhdelle: employeeId.)
+
+export function requestedIds(override) {
+  return override?.employeeIds ?? (override?.employeeId ? [override.employeeId] : []);
+}
+
+// Onko vuorosta odottava pyyntö tälle työntekijälle?
+
+export function isRequestedFrom(shift, employeeId) {
+  return shift.status === 'pending' && shift.pendingEmployeeIds.includes(employeeId);
+}
+
+// Lisää pyynnön vastaanottajia. Jo odottava pyyntö säilyy, ja uudet tulevat listan jatkoksi.
+
+// sentAt kertoo, milloin kukin sai pyynnön.
+
+export function addRequests(override, employeeIds, declines = [], now = new Date()) {
+  const pending = override?.type === 'substitute' && !override.accepted;
+  const existing = pending ? requestedIds(override) : [];
+  const sentAt = { ...(pending ? override.sentAt : {}) };
+  for (const id of employeeIds) sentAt[id] ??= now.toISOString();
+  return {
+    type: 'substitute',
+    employeeIds: [...new Set([...existing, ...employeeIds])],
+    accepted: false,
+    declines: pending ? (override.declines ?? []) : declines,
+    requestedAt: pending ? override.requestedAt : now.toISOString(),
+    sentAt,
+  };
+}
+
+// Peruu yhden työntekijän pyynnön. Jos odottavia ei jää, pyyntö poistuu kokonaan:
+// kieltäytymiset säilyvät muistissa, muuten vuoro palaa ennalleen (palautetaan null).
+
+export function removeRequest(override, employeeId) {
+  const declines = override?.declines ?? [];
+  const employeeIds = requestedIds(override).filter((id) => id !== employeeId);
+  const sentAt = { ...override?.sentAt };
+  delete sentAt[employeeId];
+  const waiting = employeeIds.filter((id) => !declines.some((d) => d.employeeId === id));
+  if (waiting.length) return { ...override, employeeIds, sentAt };
+  return declines.length ? { type: 'open', declines } : null;
+}
+
+// Työntekijä vastaa sijaisuuspyyntöön. Nopein hyväksyjä saa vuoron, ja muiden pyynnöt raukeavat.
+// Kieltäytyessä voi jättää vapaaehtoisen viestin; kun kaikki ovat kieltäytyneet, vuoro on taas auki.
 // Palauttaa uuden poikkeuksen (ei muuta alkuperäistä dataa).
 
-export function answerRequest(override, employeeId, accept, { reason, note = '' } = {}, now = new Date()) {
-  if (override?.type !== 'substitute' || override.employeeId !== employeeId || override.accepted) {
+export function answerRequest(override, employeeId, accept, { note = '' } = {}, now = new Date()) {
+  const declined = (override?.declines ?? []).some((d) => d.employeeId === employeeId);
+  if (override?.type !== 'substitute' || override.accepted || declined || !requestedIds(override).includes(employeeId)) {
     throw new Error('Pyyntöä ei ole tai se on jo käsitelty.');
   }
   if (accept) {
-    return { ...override, accepted: true, answeredAt: now.toISOString() };
+    return {
+      type: 'substitute',
+      employeeId,
+      accepted: true,
+      declines: override.declines ?? [],
+      requestedIds: requestedIds(override),
+      requestedAt: override.requestedAt,
+      answeredAt: now.toISOString(),
+    };
   }
-  if (!DECLINE_REASONS[reason]) {
-    throw new Error('Valitse syy.');
-  }
-  const decline = { employeeId, reason, note: note.trim(), at: now.toISOString() };
-  return { type: 'open', declines: [...(override.declines ?? []), decline] };
+  const declines = [...(override.declines ?? []), { employeeId, note: note.trim(), at: now.toISOString() }];
+  const stillWaiting = requestedIds(override).some((id) => !declines.some((d) => d.employeeId === id));
+  return stillWaiting ? { ...override, declines } : { type: 'open', declines };
 }
 
-// Kieltäytymisen syy tekstinä, esim. 'tunnit täynnä – "Pääsisin klo 18 jälkeen."'.
+// Kieltäytymisen viesti tekstinä, esim. '"Pääsisin klo 18 jälkeen."'. Ilman viestiä tyhjä.
+// (Vanhoissa tiedoissa voi olla valittu syy, joka näytetään viestin puuttuessa.)
 
 export function describeDecline(decline) {
-  const reason = DECLINE_REASONS[decline.reason] ?? 'ei syytä';
-  return decline.note ? `${reason} – "${decline.note}"` : reason;
+  if (decline.note) return `"${decline.note}"`;
+  return DECLINE_REASONS[decline.reason] ?? '';
 }
 
 // Kaikki vuorot aikaväliltä tiloineen.
@@ -123,7 +187,7 @@ export function resolvedShifts(data, from, days) {
 function workingShiftsOn(data, employeeId, date) {
   return resolvedShifts(data, parseDate(date), 1).filter(
     (s) => (s.employeeId === employeeId && (s.status === 'ok' || s.status === 'substituted')) ||
-      (s.status === 'pending' && s.pendingEmployeeId === employeeId),
+      isRequestedFrom(s, employeeId),
   );
 }
 
@@ -161,7 +225,8 @@ export function suggestSubstitutes(shift, data) {
 
     const decline = shift.declines?.find((d) => d.employeeId === person.id);
     if (decline) {
-      unavailable.push({ employee: person, reason: `kieltäytyi: ${describeDecline(decline)}` });
+      const message = describeDecline(decline);
+      unavailable.push({ employee: person, reason: message ? `kieltäytyi: ${message}` : 'kieltäytyi' });
       continue;
     }
 
@@ -244,6 +309,31 @@ export function suggestSubstitutes(shift, data) {
 
   available.sort((a, b) => b.score - a.score || b.visits - a.visits);
   return { available, unavailable };
+}
+
+// ---------- SIIRRETYN KÄYNNIN UUSI AIKA ----------
+
+// Ehdottaa siirretylle käynnille uusia aikoja: sama kellonaika seuraavina päivinä,
+// kun joku on vapaana. Ohitetaan sunnuntait ja päivät, joille asiakkaalla on jo käynti.
+// Palauttaa [{ date, start, end, employee }], tekijänä paras ehdokas.
+
+export function suggestNewTimes(shift, data, { days = 14, count = 3 } = {}) {
+  const contract = data.contracts.find((c) => c.id === shift.contractId);
+  const proposals = [];
+
+  for (let i = 1; i <= days && proposals.length < count; i++) {
+    const day = addDays(parseDate(shift.date), i);
+    const weekday = isoWeekday(day);
+    if (weekday === 7 || contract?.weekdays.includes(weekday)) continue;
+
+    // Kuviteltu ylimääräinen käynti: kaikki käyvät tekijäksi, myös vakiosiivooja.
+
+    const date = toDateString(day);
+    const extra = { ...shift, id: `${shift.contractId}@${date}#siirto`, date, originalEmployeeId: null, declines: [] };
+    const best = suggestSubstitutes(extra, data).available[0];
+    if (best) proposals.push({ date, start: shift.start, end: shift.end, employee: best.employee });
+  }
+  return proposals;
 }
 
 // ---------- UUDEN SOPIMUKSEN TEKIJÄ ----------

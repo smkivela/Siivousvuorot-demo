@@ -12,7 +12,7 @@ export function parseTasks(text) {
 // edit = {
 //   contractId,
 //   contract: { weekdays, start, durationMin, employeeId },
-//   site: { name, address, instructions, contactName, contactRole, tasksText, doorCode, alarmCode },
+//   site: { name, address, instructions, contactName, contactRole, contactPhone, contactEmail, tasksText, doorCode, alarmCode },
 //   removeComments: [kommenttien indeksit],
 //   newComment: { from, author, text } tai null,
 // }
@@ -40,13 +40,15 @@ export function applyEdit(data, edit, now = new Date()) {
     });
   }
 
-  const { name, address, instructions, contactName, contactRole, tasksText, doorCode, alarmCode } = edit.site;
+  const { name, address, instructions, contactName, contactRole, contactPhone = '', contactEmail = '', tasksText, doorCode, alarmCode } = edit.site;
   const site = {
     ...originalSite,
     name: name.trim(),
     address: address.trim(),
     instructions: instructions.trim(),
-    contact: contactName.trim() ? { name: contactName.trim(), role: contactRole.trim() } : null,
+    contact: contactName.trim()
+      ? { name: contactName.trim(), role: contactRole.trim(), phone: contactPhone.trim(), email: contactEmail.trim() }
+      : null,
     tasks: parseTasks(tasksText),
     accessInfo: doorCode.trim() ? { doorCode: doorCode.trim(), alarmCode: alarmCode.trim() || null } : null,
     comments,

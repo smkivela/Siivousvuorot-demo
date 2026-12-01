@@ -39,17 +39,24 @@
     <a href="#viikko" class="tab">Viikkonäkymä</a>
     <a href="#sopimukset" class="tab">Sopimukset</a>
     <a href="#poissaolot" class="tab">Poissaolot <span class="tab-count" id="open-count" hidden></span></a>
+    <a href="#pyynnot" class="tab">Pyynnöt <span class="tab-count tab-count--pending" id="pending-count" hidden></span></a>
     <a href="#avaimet" class="tab">Avaimet <span class="tab-count tab-count--warning" id="key-count" hidden></span></a>
   </nav>
 
   <main class="container">
 
-    <!-- ILMOITUSPALKKI: Avoimet vuorot. Näkyy kaikissa näkymissä. -->
+    <!-- ILMOITUSPALKIT: Avoimet ja vahvistusta odottavat vuorot. Palkki piilotetaan välilehdellä, jolla sama lista jo näkyy. -->
 
     <div class="alert" id="open-alert" role="status" hidden>
       <span class="alert-icon" aria-hidden="true">!</span>
       <p id="open-alert-text"></p>
       <a href="#poissaolot" class="btn btn-primary btn-small">Hoida nyt</a>
+    </div>
+
+    <div class="alert alert--pending" id="pending-alert" role="status" hidden>
+      <span class="alert-icon" aria-hidden="true">?</span>
+      <p id="pending-alert-text"></p>
+      <a href="#pyynnot" class="btn btn-ghost btn-small">Näytä</a>
     </div>
 
     <!-- VIIKKONÄKYMÄ -->
@@ -78,7 +85,7 @@
         </ul>
       </div>
 
-      <p class="muted small">Vinkki: klikkaa punaista vuoroa, niin saat sijaisehdotukset.</p>
+      <p class="muted small">Vinkki: klikkaa vuoroa, niin näet sen tiedot. Punaisille vuoroille saat samalla sijaisehdotukset.</p>
       <div class="week-grid" id="week-grid"></div>
     </section>
 
@@ -225,6 +232,22 @@
 
           <button type="submit" class="btn btn-primary">Merkitse poissaolevaksi</button>
         </form>
+      </div>
+    </section>
+
+    <!-- SIJAISUUSPYYNNÖT: Vahvistusta odottavat vuorot. -->
+
+    <section id="pyynnot" class="view" aria-labelledby="pyynnot-otsikko" hidden>
+      <div class="view-header">
+        <div>
+          <h1 id="pyynnot-otsikko">Sijaisuuspyynnöt</h1>
+          <p class="muted">Vuorot, joista on lähetetty pyyntö ja vastausta odotetaan. Nopein hyväksyjä saa vuoron. Avaa vuoro, niin voit pyytää lisää tekijöitä tai perua pyyntöjä.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Odottaa vahvistusta <span class="muted small">seuraavat 14 päivää</span></h2>
+        <ul class="open-list" id="pending-shifts"></ul>
       </div>
     </section>
 

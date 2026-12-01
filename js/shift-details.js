@@ -3,7 +3,7 @@
 
 import { generateShifts, parseDate } from './schedule.js';
 import { el, formatDateShort, formatTime, showToast } from './dom.js';
-import { findAbsence, resolveShift } from './substitutes.js';
+import { findAbsence, isRequestedFrom, resolveShift } from './substitutes.js';
 import { accessWindow, canSeeAccess, handoverForShift, shiftDoer } from './keys.js';
 import { messageThread } from './message-thread.js';
 
@@ -63,7 +63,7 @@ export function createShiftDetails({ container, user, getData, save, onClose }) 
 
     let pill;
     if (iDoIt) pill = shift.status === 'substituted' ? ['sub', 'Sijaisuus'] : ['ok', 'Oma vuoro'];
-    else if (shift.status === 'pending' && shift.pendingEmployeeId === user.id) pill = ['pending', 'Sijaisuuspyyntö'];
+    else if (isRequestedFrom(shift, user.id)) pill = ['pending', 'Sijaisuuspyyntö'];
     else if (away) pill = ['muted', 'Olet poissa'];
     else pill = ['muted', 'Ei sinun vuorosi'];
 

@@ -2,7 +2,7 @@
 // Ei käytä selainta, joten sitä voi testata suoraan Nodella.
 
 import { addDays, generateWeekShifts, startOfWeek, toDateString, toMinutes } from './schedule.js';
-import { findAbsence, resolveShift, resolvedShifts } from './substitutes.js';
+import { findAbsence, isRequestedFrom, resolveShift, resolvedShifts } from './substitutes.js';
 
 // Vuorot, jotka työntekijä oikeasti tekee: omat ja hyväksytyt sijaisuudet.
 
@@ -43,7 +43,7 @@ export function weekSummary(data, userId, weekStart) {
     substitutionCount: working.filter((s) => s.status === 'substituted').length,
     workDays: new Set(working.map((s) => s.date)).size,
     sites: [...bySite.values()].sort((a, b) => b.visits - a.visits || b.minutes - a.minutes),
-    pendingCount: shifts.filter((s) => s.status === 'pending' && s.pendingEmployeeId === userId).length,
+    pendingCount: shifts.filter((s) => isRequestedFrom(s, userId)).length,
     missedShifts,
     absentDays,
   };

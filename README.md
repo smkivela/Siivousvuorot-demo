@@ -12,13 +12,15 @@ Esihenkilö on esihenkilo ja siivoojat raimo, soili, heta ja aamos. Salasana kai
 
 Kirjaudu Raimona ja ilmoita poissaolo ensi viikon tiistaista perjantaihin. Raimolla on Toimisto Kuusen avain, joten tiistain vuorosta näkee, että avain pitää luovuttaa. Lähetä siitä viesti.
 
-Kirjaudu esihenkilönä, paina Hoida nyt ja etsi tiistain vuorolle sijainen. Heta on paras ehdotus, koska hän tuntee kohteen ja vuoro mahtuu hänen päiväänsä. Lähetä hänelle pyyntö.
+Kirjaudu esihenkilönä, paina Hoida nyt ja etsi tiistain vuorolle sijainen. Heta on paras ehdotus, koska hän tuntee kohteen ja vuoro mahtuu hänen päiväänsä. Lähetä hänelle pyyntö, tai lähetä pyyntö kaikille vapaille kerralla, jolloin nopein vastaaja saa vuoron. Ikkuna pysyy auki, ja Pyynnöt-välilehdeltä näkee, keneltä vastausta vielä odotetaan.
 
 Kirjaudu Hetana ja ota vuoro. Vuoro tulee hänen kalenteriinsa ja ovikoodi aukeaa vasta vähän ennen vuoroa. Raimon viestiin voi vastata ja avaimen kuitata saaduksi.
 
+Lauantain vuorolle Asunto Oy Pihlajaan ei ole nimetty vakiosiivoojaa. Avaa se esihenkilönä ja merkitse käynti siirrettäväksi. Näet tilaajan yhteystiedot ja valmiin viestin, jossa on uusia aikoja, joille löytyy vapaa tekijä.
+
 ## Miksi näin
 
-Sijaisen valinnassa järjestelmä miettii samoja asioita kuin oikea esihenkilö: kenellä on avain, kuka tuntee kohteen, mahtuuko vuoro päivään ja jääkö siirtymälle aikaa. Sijainen päättää itse, ottaako vuoron, koska se on hänelle ylimääräistä työtä. Jos hän ei pääse, hän valitsee syyn, ja esihenkilö näkee sen. Kun esihenkilö lisää uuden kohteen tai sopimuksen, järjestelmä ehdottaa tekijää samalla tavalla ja katsoo lisäksi, kenellä on sopimustunneista vapaata. Sopimuksia ja kohteita voi muokata, ja tilaajan toiveet kirjataan merkintöinä, jotka siivooja näkee vuoron tiedoissa.
+Sijaisen valinnassa järjestelmä miettii samoja asioita kuin oikea esihenkilö: kenellä on avain, kuka tuntee kohteen, mahtuuko vuoro päivään ja jääkö siirtymälle aikaa. Sijainen päättää itse, ottaako vuoron, koska se on hänelle ylimääräistä työtä. Jos hän ei pääse, syytä ei tarvitse kertoa, mutta hän voi jättää esihenkilölle viestin, esimerkiksi että pääsisi myöhemmin. Pyynnön voi lähettää kerralla kaikille vapaille, jolloin nopein vastaaja saa vuoron. Jos tekijää ei löydy, käynti merkitään siirrettäväksi, ja järjestelmä ehdottaa asiakkaalle uusia aikoja valmiissa viestissä. Kun esihenkilö lisää uuden kohteen tai sopimuksen, järjestelmä ehdottaa tekijää samalla tavalla ja katsoo lisäksi, kenellä on sopimustunneista vapaata. Sopimuksia ja kohteita voi muokata, ja tilaajan toiveet kirjataan merkintöinä, jotka siivooja näkee vuoron tiedoissa.
 
 Asiakkaan näkymän ja rekisteröitymisen jätin pois. Tehtävä koski yrityksen sisäistä toimintaa, ja työpaikalla tunnukset luo ylläpitäjä.
 
@@ -32,12 +34,12 @@ Demo toimii kokonaan selaimessa, joten suojaus on vain käyttöliittymän tasoll
 
 ## Testaus ja käynnistys
 
-Testit ajetaan komennolla npm test. Ne kattavat vuorojen luonnin, sijaisehdotukset, pyyntöjen hyväksynnän, kulkuoikeudet ja avainten luovutuksen. Koko sairastumisketjun testasin myös käsin selaimessa, sekä koneella että puhelimella.
+Testit ajetaan komennolla npm test. Ne kattavat vuorojen luonnin, sijaisehdotukset, pyyntöjen hyväksynnän (myös usealle lähetetyt), siirretyn käynnin uudet ajat, kulkuoikeudet ja avainten luovutuksen. Koko sairastumisketjun testasin myös käsin selaimessa, sekä koneella että puhelimella.
 
 Omalla koneella demo käynnistyy komennolla python3 -m http.server, ja sen jälkeen se aukeaa selaimessa osoitteesta localhost:8000.
 
 ## Mitä tekisin seuraavaksi
 
-Palvelin ja oikea kirjautuminen, jotta tiedot näkyisivät kaikille laitteille. Ilmoitukset puhelimeen sijaisuuspyynnöistä ja viesteistä. Työsuhteen päättyessä palautettavien avainten lista.
+Palvelin ja oikea kirjautuminen, jotta tiedot näkyisivät kaikille laitteille. Ilmoitukset puhelimeen sijaisuuspyynnöistä ja viesteistä. Asiakkaan valitseman uuden ajan kirjaaminen suoraan kalenteriin siirretyn käynnin tilalle. Työsuhteen päättyessä palautettavien avainten lista.
 
 Kotovan logoa ja ilmettä on käytetty vain havainnollistamaan. Kaikki henkilöt, kohteet ja koodit ovat keksittyjä.
