@@ -2,7 +2,9 @@
 
 Tein demon siivousyrityksen vuorosuunnitteluun. Pääpaino on siinä, mitä tapahtuu kun siivooja sairastuu. Järjestelmä ehdottaa sijaista ja kertoo miksi, ja huolehtii että avain ja ovikoodi siirtyvät oikealle ihmiselle.
 
-Demo: linkki lisätään julkaisun jälkeen.
+Demo: https://smkivela.github.io/Siivousvuorot-demo/
+
+Lähdekoodi: https://github.com/smkivela/Siivousvuorot-demo
 
 ## Tunnukset
 
